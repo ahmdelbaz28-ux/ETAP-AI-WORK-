@@ -176,7 +176,7 @@ Execute Short Circuit analysis (IEC 60909).
 ```
 
 ### POST /api/analysis/arc-flash
-Execute Arc Flash analysis (IEEE 1584-2018).
+Execute Arc Flash analysis. Quarantined: the simplified engine is blocked; the IEEE 1584-2018 reference path (arcflash@2a4bd82) serves incident energy and the arc flash boundary only after a protection engineer's approval record.
 
 **Request:**
 ```json

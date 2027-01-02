@@ -1635,11 +1635,18 @@ class CompositeEngineeringExecutor(IEngineeringExecutor):
                         trace_id=request.trace_id,
                     )
 
-                # Lifecycle availability check (fail-closed if stage disabled or unavailable)
-                stage_status = (
-                    stage_cap.lifecycle_status.value
-                    if isinstance(stage_cap.lifecycle_status, LifecycleStatus)
-                    else str(stage_cap.lifecycle_status).lower()
+                # Lifecycle availability check (fail-closed if stage disabled or unavailable).
+                # The stage runs under the same lifecycle the single-study path uses: the
+                # arc flash reference path runs as PILOT while it is open (owner item 3b).
+                from engine.arc_flash_policy import arc_flash_lifecycle_status
+
+                stage_status = arc_flash_lifecycle_status(
+                    stage_cap.capability_id,
+                    (
+                        stage_cap.lifecycle_status.value
+                        if isinstance(stage_cap.lifecycle_status, LifecycleStatus)
+                        else str(stage_cap.lifecycle_status).lower()
+                    ),
                 )
                 if stage_status in ("disabled", "unavailable"):
                     return CanonicalExecutionResult(
@@ -1979,6 +1986,9 @@ class ExecutionOrchestrator:
             if isinstance(cap.lifecycle_status, LifecycleStatus)
             else str(cap.lifecycle_status).lower()
         )
+        from engine.arc_flash_policy import arc_flash_lifecycle_status
+
+        status_str = arc_flash_lifecycle_status(cap.capability_id, status_str)
 
         if status_str == "disabled":
             # DISABLED: always reject execution — a flag must NEVER override it.

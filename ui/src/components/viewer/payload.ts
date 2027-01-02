@@ -325,6 +325,10 @@ export interface ArcFlashVisualSummary {
   readonly working_distance_mm: number | null;
   readonly arc_flash_boundary_mm: number | null;
   readonly ppe_category: string | null;
+  /** Owner round 4: set for a result of the IEEE 1584-2018 reference path (incident energy
+   * method): no PPE category is shown, the governing case is. */
+  readonly calculation_engine: string | null;
+  readonly governing_case: string | null;
 }
 
 function parseTccSeries(raw: unknown): TccCurveSeries[] {
@@ -394,6 +398,8 @@ export function extractArcFlashSummary(
     working_distance_mm: wd,
     arc_flash_boundary_mm: afb,
     ppe_category: ppe,
+    calculation_engine: getFieldString(src, ["calculation_engine"]),
+    governing_case: getFieldString(src, ["governing_case"]),
   };
 }
 

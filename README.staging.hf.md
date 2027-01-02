@@ -64,7 +64,7 @@ The staging runtime implements the authoritative 18-capability verification matr
 ### 13 Fully Executed & Verified Studies
 1. **Load Flow**: IEEE 3002.2-2018 (Newton-Raphson, WSCC 9-bus benchmark match <= 2.0%)
 2. **Short Circuit**: IEC 60909-0:2016 (Initial symmetrical current Ik'' match <= 5.0%)
-3. **Arc Flash**: IEEE 1584-2018 Annex D Parametric Hazard Screening (Educational screening only)
+3. **Arc Flash**: quarantined — the simplified screening model serves no result; the IEEE 1584-2018 incident-energy reference path (arcflash@2a4bd82) is closed until a protection engineer's approval record (`docs/arc_flash/REFERENCE_PATH.md`)
 4. **Protection Coordination**: IEC 60255-151 / IEEE 242 (CTI margin >= 0.20s selectivity)
 5. **Harmonic Analysis**: IEEE 519-2022 Table 1 (Voltage THD <= 5.0% for V <= 69 kV)
 6. **Optimal Power Flow**: IEEE 3002.2-2018 / Alsac-Stott (3-bus economic dispatch merit order)

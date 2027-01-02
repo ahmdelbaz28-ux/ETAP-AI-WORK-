@@ -35,6 +35,7 @@ from fault_analysis.arc_flash_engine import (
     ElectrodeConfig,
     EnclosureType,
 )
+from fault_analysis.arc_flash_ieee1584 import ArcFlashInputError
 
 logger = logging.getLogger(__name__)
 
@@ -167,6 +168,18 @@ class ArcFlashAgent(BaseAgent):
             Dictionary with 'arc_current_ka', 'reduced_arc_current_ka',
             'voltage_kv', 'bolted_fault_current_ka', 'electrode_config', 'gap_mm'.
         """
+        from fault_analysis.arc_flash_reference import reference_mode_enabled
+
+        if reference_mode_enabled():
+            # Owner round 4: with the IEEE 1584-2018 reference path open the arcing current is
+            # calculated from the complete input set together with the incident energy
+            # (execute() or fault_analysis.arc_flash_reference.calculate_reference_arc_flash).
+            # This helper applied a default gap and no enclosure; it is not used on that path.
+            raise ArcFlashInputError(
+                "arcing current on the IEEE 1584-2018 reference path needs the complete input "
+                "(voltage_kv, bolted_fault_current_ka, arc_gap_mm, working_distance_mm, "
+                "electrode_config, enclosure_type and dimensions, clearing time): use execute()"
+            )
         if voltage_kv is None or bolted_fault_current_ka is None:
             raise ValueError("voltage_kv and bolted_fault_current_ka must not be None.")
 
@@ -219,6 +232,19 @@ class ArcFlashAgent(BaseAgent):
             'arc_flash_boundary_mm', 'arc_flash_boundary_in',
             'ppe_category', 'ppe_description', 'working_distance_mm'.
         """
+        from fault_analysis.arc_flash_reference import reference_mode_enabled
+
+        if reference_mode_enabled():
+            # Owner round 4: IEEE 1584-2018 takes the BOLTED fault current, the gap, the working
+            # distance, the electrode configuration, the enclosure dimensions and a clearing time
+            # for each arcing-current case. This helper took an arcing current as the bolted
+            # current and a default gap and enclosure; it is not used on the reference path.
+            raise ArcFlashInputError(
+                "incident energy on the IEEE 1584-2018 reference path is calculated from the "
+                "bolted fault current with the complete input (voltage_kv, "
+                "bolted_fault_current_ka, arc_gap_mm, working_distance_mm, electrode_config, "
+                "enclosure_type and dimensions, clearing time): use execute()"
+            )
         iarc = arc_current_ka  # NOSONAR
         t = arc_duration_s
         D = working_distance_mm
@@ -557,6 +583,15 @@ class ArcFlashAgent(BaseAgent):
                     execution_time=(datetime.now(UTC) - start_time).total_seconds(),
                 )
 
+            from fault_analysis.arc_flash_reference import reference_mode_enabled
+
+            if reference_mode_enabled():
+                # Owner round 4: the IEEE 1584-2018 reference path (closed flag + approval
+                # record). Every input is validated by the strict binding layer — the checks
+                # above only report what is missing; nothing below (default gap, 508 mm cube,
+                # simplified model) runs on this path.
+                return self._execute_reference(task, start_time, analysis_type)
+
             voltage_kv = float(task.parameters["voltage_kv"])
             bolted_fault_ka = float(raw_fault)
             gap_val = float(raw_gap)
@@ -672,6 +707,91 @@ class ArcFlashAgent(BaseAgent):
             )
 
     # ------------------------------------------------------------------
+    # Owner round 4: the IEEE 1584-2018 reference path
+    # ------------------------------------------------------------------
+
+    def _execute_reference(self, task: EngineeringTask, start_time: datetime, analysis_type: str) -> AgentResult:
+        """Run the reference calculation for ``task`` and report the part ``analysis_type`` asks for.
+
+        The calculation is always complete (both arcing-current cases, each with its clearing
+        time, the higher incident energy governs); no PPE category is derived.
+        """
+        from fault_analysis.arc_flash_reference import (
+            REFERENCE_METHOD,
+            calculate_reference_arc_flash,
+        )
+
+        parameters = dict(task.parameters)
+        if parameters.get("arc_gap_mm") is None and parameters.get("gap_mm") is not None:
+            parameters["arc_gap_mm"] = parameters["gap_mm"]
+        execution_time = (datetime.now(UTC) - start_time).total_seconds()
+        try:
+            reference = calculate_reference_arc_flash(parameters)
+        except ArcFlashInputError as err:
+            self.log_execution(f"Arc flash input refused: {err}", "WARNING")
+            return AgentResult(
+                agent_name=self.agent_name,
+                study_type=StudyType.ARC_FLASH,
+                status=AgentStatus.FAILED,
+                data={
+                    "error_code": "ARC_FLASH_INPUT_REFUSED",
+                    "error": str(err),
+                    "study_type": StudyType.ARC_FLASH.value,
+                    "results_withheld": True,
+                },
+                validation_status=False,
+                validation_errors=[str(err)],
+                execution_time=execution_time,
+            )
+
+        results: dict[str, Any] = {}
+        if analysis_type in ("arc_current", "full"):
+            results["arc_current"] = {
+                "arc_current_ka": reference["arc_current_ka"],
+                "reduced_arc_current_ka": reference["reduced_arc_current_ka"],
+                "voltage_kv": reference["voltage_kv"],
+                "bolted_fault_current_ka": reference["bolted_fault_current_ka"],
+                "electrode_config": reference["electrode_configuration"],
+                "gap_mm": reference["arc_gap_mm"],
+            }
+            results["arc_current_ka"] = reference["arc_current_ka"]
+            results["reduced_arc_current_ka"] = reference["reduced_arc_current_ka"]
+        if analysis_type in ("incident_energy", "full"):
+            results["incident_energy"] = {
+                "incident_energy_cal_cm2": reference["incident_energy_cal_cm2"],
+                "arc_flash_boundary_mm": reference["arc_flash_boundary_mm"],
+                "working_distance_mm": reference["working_distance_mm"],
+                "arc_current_ka": reference["arc_current_ka"],
+                "voltage_kv": reference["voltage_kv"],
+                "calculation_method": REFERENCE_METHOD,
+                "governing_case": reference["governing_case"],
+                "clearing_time_governing_ms": reference["clearing_time_governing_ms"],
+                "clearing_time_full_ms": reference["clearing_time_full_ms"],
+                "clearing_time_reduced_ms": reference["clearing_time_reduced_ms"],
+            }
+            results["incident_energy_reduced_current"] = {
+                "incident_energy_cal_cm2": reference["incident_energy_at_reduced_arc_current"],
+                "working_distance_mm": reference["working_distance_mm"],
+                "arc_current_ka": reference["reduced_arc_current_ka"],
+            }
+            results["incident_energy_at_full_arc_current"] = reference["incident_energy_at_full_arc_current"]
+            results["incident_energy_at_reduced_arc_current"] = reference["incident_energy_at_reduced_arc_current"]
+            results["arc_flash_boundary_mm"] = reference["arc_flash_boundary_mm"]
+            results["clearing_time_governing_ms"] = reference["clearing_time_governing_ms"]
+            results["clearing_time_full_ms"] = reference["clearing_time_full_ms"]
+            results["clearing_time_reduced_ms"] = reference["clearing_time_reduced_ms"]
+        self.log_execution(f"Arc flash analysis completed in {execution_time:.2f}s (reference path)")
+        result = AgentResult(
+            agent_name=self.agent_name,
+            study_type=StudyType.ARC_FLASH,
+            status=AgentStatus.COMPLETED,
+            data={**reference, **results, "analysis_type": analysis_type, "standards": self.standards},
+        )
+        result.validation_status = self.validate_result(result)
+        result.execution_time = execution_time
+        return result
+
+    # ------------------------------------------------------------------
     # Validation
     # ------------------------------------------------------------------
 
@@ -705,6 +825,8 @@ class ArcFlashAgent(BaseAgent):
             ppe_cat = ie_data.get("ppe_category", 0)
             if ppe_cat not in (-1, 0, 1, 2, 3, 4):
                 errors.append(f"Invalid PPE category: {ppe_cat}")
+            if "ppe_category" in ie_data and (result.data.get("model_type") == "ieee1584_2018_reference"):
+                errors.append("A reference result carries no PPE category")
 
         arc_data = result.data.get("arc_current")
         if arc_data is not None:

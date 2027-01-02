@@ -161,7 +161,7 @@ The platform uses **two distinct computation layers**:
 
 | Layer | Engine | Platforms | Purpose |
 |:---|:---|:---|:---|
-| **Native Python Solvers** | `engine/`, `load_flow/`, `fault_analysis/`, `coordination/` | All (HF Space, Linux, Windows) | Newton-Raphson load flow, IEC 60909 fault, IEEE 1584-2018 arc flash, IEEE 519 harmonics, transient stability |
+| **Native Python Solvers** | `engine/`, `load_flow/`, `fault_analysis/`, `coordination/` | All (HF Space, Linux, Windows) | Newton-Raphson load flow, IEC 60909 fault, IEEE 1584-2018 arc flash on the reference path (closed until a protection engineer's approval record), IEEE 519 harmonics, transient stability |
 | **ETAP COM Automation** | `etap_integration/etap_com.py` | Windows only (pywin32 + licensed ETAP) | Certified ETAP 2021/22 COM API for native `.edb` project studies |
 
 > **Note:** On HF Space and all Linux deployments, COM automation falls back to `NullEtapProvider`. All engineering computations use the native Python solvers. Configure `ETAP_WORKER_URL` to point to a remote Windows ETAP worker for COM-dependent studies.
@@ -208,7 +208,7 @@ Full prompt files and agent specifications: [`AGENTS.md`](AGENTS.md) · [`agents
 |:---|:---|:---|
 | **IEEE 3002.2** | Load flow | Newton-Raphson solver in `load_flow/load_flow.py` |
 | **IEC 60909** | Short circuit / fault currents | Symmetrical-components solver in `fault_analysis/fault.py` |
-| **IEEE 1584-2018** | Arc flash incident energy & PPE | Empirical engine in `fault_analysis/arc_flash.py` |
+| **IEEE 1584-2018** | Arc flash incident energy & arc flash boundary (no PPE category) | Reference path `fault_analysis/arc_flash_ieee1584.py` (vendored arcflash@2a4bd82), closed until a protection engineer's approval record; the old simplified engine is quarantined — see [docs/arc_flash/REFERENCE_PATH.md](docs/arc_flash/REFERENCE_PATH.md) |
 | **IEEE 519-2022** | Harmonic distortion limits | FFT-based analysis in `fault_analysis/harmonic_analysis.py` |
 | **IEC 60255** | Protection relay coordination | TCC selectivity engine in `coordination/coordination.py` |
 | **IEEE 399** | Motor starting & industrial power | Motor starting solver in `motor_starting/` |
@@ -232,7 +232,7 @@ Full prompt files and agent specifications: [`AGENTS.md`](AGENTS.md) · [`agents
 | Protection curves (IEC 60255 / IEEE C37.112) | **Externally validated** | Published table equations (R4/R5 anchors) |
 | IEC 60909 short-circuit (after P0-B/P0-C fixes) | **Partially validated** | 3-phase published anchors green; motor contribution + zero-sequence now hand-verified vs the standard's rules |
 | Harmonics (IEEE 519) / stability (IEEE 399) / cables / grids / storage | **Partially validated** | Frozen R5 anchors green; external published cross-checks limited |
-| Arc flash | **Educational only — NOT the standard** | Simplified empirical model, honestly labeled `SIMPLIFIED_EDUCATIONAL_NOT_STANDARD`; physically-inverted defect documented; true IEEE 1584-2018 model BLOCKED pending licensed coefficient tables |
+| Arc flash | **Quarantined — no result served** | The simplified model is blocked (`ARC_FLASH_SIMPLIFIED_MODEL_BLOCKED`). The IEEE 1584-2018 incident-energy method is implemented through the vendored reference arcflash@2a4bd82 (Annex D.1 and D.2 and all 105,120 accepted rows of the official matrix within 0.1 %), behind a closed flag that opens only after a protection engineer's approval record on cases compared with ETAP — see [docs/arc_flash/REFERENCE_PATH.md](docs/arc_flash/REFERENCE_PATH.md) |
 | Breaker duty (C37.010) | **Pilot / gated** | 403 policy-blocked live; requires explicit X/R (fail-closed) |
 
 ## 🚀 Quick Start

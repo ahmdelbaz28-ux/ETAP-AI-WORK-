@@ -1,0 +1,1213 @@
+{
+  "cases": [
+    {
+      "case_id": "D.1",
+      "description": "ملحق D.1: لوحة جهد متوسط 4.16 kV، أقطاب VCB، تيار 15 kA",
+      "inputs": {
+        "arc_duration_sec": 0.197,
+        "arc_gap_mm": 104.0,
+        "bolted_fault_current_ka": 15.0,
+        "clearing_time_reduced_s": 0.223,
+        "electrode_config": "VCB",
+        "enclosure_depth_mm": 508.0,
+        "enclosure_height_mm": 1143.0,
+        "enclosure_type": "box",
+        "enclosure_width_mm": 762.0,
+        "voltage_kv": 4.16,
+        "working_distance_mm": 914.4
+      },
+      "inputs_with_units": [
+        {
+          "name": "voltage_kv",
+          "unit": "kV",
+          "value": 4.16
+        },
+        {
+          "name": "bolted_fault_current_ka",
+          "unit": "kA",
+          "value": 15.0
+        },
+        {
+          "name": "electrode_config",
+          "unit": "VCB | VCBB | HCB | VOA | HOA",
+          "value": "VCB"
+        },
+        {
+          "name": "arc_gap_mm",
+          "unit": "mm",
+          "value": 104.0
+        },
+        {
+          "name": "working_distance_mm",
+          "unit": "mm",
+          "value": 914.4
+        },
+        {
+          "name": "enclosure_type",
+          "unit": "box | open_air",
+          "value": "box"
+        },
+        {
+          "name": "enclosure_width_mm",
+          "unit": "mm",
+          "value": 762.0
+        },
+        {
+          "name": "enclosure_height_mm",
+          "unit": "mm",
+          "value": 1143.0
+        },
+        {
+          "name": "enclosure_depth_mm",
+          "unit": "mm",
+          "value": 508.0
+        },
+        {
+          "name": "arc_duration_sec",
+          "unit": "s",
+          "value": 0.197
+        },
+        {
+          "name": "clearing_time_reduced_s",
+          "unit": "s",
+          "value": 0.223
+        }
+      ],
+      "platform": {
+        "arc_current_ka": 12.97947083729098,
+        "arc_flash_boundary_mm": 1704.1910568468343,
+        "clearing_time_full_ms": 197.0,
+        "clearing_time_governing_ms": 223.0,
+        "clearing_time_reduced_ms": 223.0,
+        "enclosure_size_correction_factor": 1.2838397381062685,
+        "equivalent_enclosure_size_in": 36.315955,
+        "governing_case": "reduced",
+        "incident_energy_at_full_arc_current_cal_cm2": 2.9043339869900096,
+        "incident_energy_at_reduced_arc_current_cal_cm2": 3.189131582246949,
+        "incident_energy_governing_cal_cm2": 3.189131582246949,
+        "reduced_arc_current_ka": 12.675283980683357,
+        "variation_correction_factor": 0.04687199662002728
+      },
+      "platform_refusal": null,
+      "published": {
+        "arc_current_ka": 12.979,
+        "arc_flash_boundary_full_case_mm": 1606,
+        "arc_flash_boundary_reduced_case_mm": 1704,
+        "enclosure_size_correction_factor": 1.284,
+        "incident_energy_at_full_arc_current_j_cm2": 12.152,
+        "incident_energy_at_reduced_arc_current_j_cm2": 13.343,
+        "reduced_arc_current_ka": 12.675,
+        "variation_correction_factor": 0.047
+      },
+      "source": "IEEE 1584-2018 Annex D"
+    },
+    {
+      "case_id": "D.2",
+      "description": "ملحق D.2: مركز تحكم محركات 0.48 kV، أقطاب VCB، تيار 45 kA",
+      "inputs": {
+        "arc_duration_sec": 0.0613,
+        "arc_gap_mm": 32.0,
+        "bolted_fault_current_ka": 45.0,
+        "clearing_time_reduced_s": 0.319,
+        "electrode_config": "VCB",
+        "enclosure_depth_mm": 254.0,
+        "enclosure_height_mm": 610.0,
+        "enclosure_type": "box",
+        "enclosure_width_mm": 610.0,
+        "voltage_kv": 0.48,
+        "working_distance_mm": 609.6
+      },
+      "inputs_with_units": [
+        {
+          "name": "voltage_kv",
+          "unit": "kV",
+          "value": 0.48
+        },
+        {
+          "name": "bolted_fault_current_ka",
+          "unit": "kA",
+          "value": 45.0
+        },
+        {
+          "name": "electrode_config",
+          "unit": "VCB | VCBB | HCB | VOA | HOA",
+          "value": "VCB"
+        },
+        {
+          "name": "arc_gap_mm",
+          "unit": "mm",
+          "value": 32.0
+        },
+        {
+          "name": "working_distance_mm",
+          "unit": "mm",
+          "value": 609.6
+        },
+        {
+          "name": "enclosure_type",
+          "unit": "box | open_air",
+          "value": "box"
+        },
+        {
+          "name": "enclosure_width_mm",
+          "unit": "mm",
+          "value": 610.0
+        },
+        {
+          "name": "enclosure_height_mm",
+          "unit": "mm",
+          "value": 610.0
+        },
+        {
+          "name": "enclosure_depth_mm",
+          "unit": "mm",
+          "value": 254.0
+        },
+        {
+          "name": "arc_duration_sec",
+          "unit": "s",
+          "value": 0.0613
+        },
+        {
+          "name": "clearing_time_reduced_s",
+          "unit": "s",
+          "value": 0.319
+        }
+      ],
+      "platform": {
+        "arc_current_ka": 28.79327345188356,
+        "arc_flash_boundary_mm": 2668.918763074404,
+        "clearing_time_full_ms": 61.3,
+        "clearing_time_governing_ms": 319.0,
+        "clearing_time_reduced_ms": 319.0,
+        "enclosure_size_correction_factor": 1.0847005753600203,
+        "equivalent_enclosure_size_in": 24.015700000000002,
+        "governing_case": "reduced",
+        "incident_energy_at_full_arc_current_cal_cm2": 2.7688706676291845,
+        "incident_energy_at_reduced_arc_current_cal_cm2": 12.704667392206055,
+        "incident_energy_governing_cal_cm2": 12.704667392206055,
+        "reduced_arc_current_ka": 25.24439950704917,
+        "variation_correction_factor": 0.2465071538854317
+      },
+      "platform_refusal": null,
+      "published": {
+        "arc_current_ka": 28.793,
+        "arc_flash_boundary_full_case_mm": 1029,
+        "arc_flash_boundary_reduced_case_mm": 2669,
+        "enclosure_size_correction_factor": 1.085,
+        "incident_energy_at_full_arc_current_j_cm2": 11.585,
+        "incident_energy_at_reduced_arc_current_j_cm2": 53.156,
+        "reduced_arc_current_ka": 25.244,
+        "variation_correction_factor": 0.247
+      },
+      "source": "IEEE 1584-2018 Annex D"
+    },
+    {
+      "case_id": "V-01",
+      "description": "جهد منخفض، أقطاب VCBB، صندوق 508×508×508",
+      "inputs": {
+        "arc_duration_sec": 0.1,
+        "arc_gap_mm": 32.0,
+        "bolted_fault_current_ka": 20.0,
+        "clearing_time_reduced_s": 0.2,
+        "electrode_config": "VCBB",
+        "enclosure_depth_mm": 508.0,
+        "enclosure_height_mm": 508.0,
+        "enclosure_type": "box",
+        "enclosure_width_mm": 508.0,
+        "voltage_kv": 0.48,
+        "working_distance_mm": 457.0
+      },
+      "inputs_with_units": [
+        {
+          "name": "voltage_kv",
+          "unit": "kV",
+          "value": 0.48
+        },
+        {
+          "name": "bolted_fault_current_ka",
+          "unit": "kA",
+          "value": 20.0
+        },
+        {
+          "name": "electrode_config",
+          "unit": "VCB | VCBB | HCB | VOA | HOA",
+          "value": "VCBB"
+        },
+        {
+          "name": "arc_gap_mm",
+          "unit": "mm",
+          "value": 32.0
+        },
+        {
+          "name": "working_distance_mm",
+          "unit": "mm",
+          "value": 457.0
+        },
+        {
+          "name": "enclosure_type",
+          "unit": "box | open_air",
+          "value": "box"
+        },
+        {
+          "name": "enclosure_width_mm",
+          "unit": "mm",
+          "value": 508.0
+        },
+        {
+          "name": "enclosure_height_mm",
+          "unit": "mm",
+          "value": 508.0
+        },
+        {
+          "name": "enclosure_depth_mm",
+          "unit": "mm",
+          "value": 508.0
+        },
+        {
+          "name": "arc_duration_sec",
+          "unit": "s",
+          "value": 0.1
+        },
+        {
+          "name": "clearing_time_reduced_s",
+          "unit": "s",
+          "value": 0.2
+        }
+      ],
+      "platform": {
+        "arc_current_ka": 16.12833501655768,
+        "arc_flash_boundary_mm": 1378.2263039972236,
+        "clearing_time_full_ms": 100.0,
+        "clearing_time_governing_ms": 200.0,
+        "clearing_time_reduced_ms": 200.0,
+        "enclosure_size_correction_factor": 0.9999591961595238,
+        "equivalent_enclosure_size_in": 19.99996,
+        "governing_case": "reduced",
+        "incident_energy_at_full_arc_current_cal_cm2": 5.134582884224859,
+        "incident_energy_at_reduced_arc_current_cal_cm2": 8.839418312686872,
+        "incident_energy_governing_cal_cm2": 8.839418312686872,
+        "reduced_arc_current_ka": 14.219162206729974,
+        "variation_correction_factor": 0.23674766277705805
+      },
+      "platform_refusal": null,
+      "published": {},
+      "source": "تركيبة اختبارية داخل نطاق صلاحية المعيار (ليست مثالاً من المعيار)"
+    },
+    {
+      "case_id": "V-02",
+      "description": "جهد منخفض، تيار 40 kA، فجوة 25.4 mm",
+      "inputs": {
+        "arc_duration_sec": 0.05,
+        "arc_gap_mm": 25.4,
+        "bolted_fault_current_ka": 40.0,
+        "clearing_time_reduced_s": 0.1,
+        "electrode_config": "VCB",
+        "enclosure_depth_mm": 508.0,
+        "enclosure_height_mm": 610.0,
+        "enclosure_type": "box",
+        "enclosure_width_mm": 610.0,
+        "voltage_kv": 0.48,
+        "working_distance_mm": 457.0
+      },
+      "inputs_with_units": [
+        {
+          "name": "voltage_kv",
+          "unit": "kV",
+          "value": 0.48
+        },
+        {
+          "name": "bolted_fault_current_ka",
+          "unit": "kA",
+          "value": 40.0
+        },
+        {
+          "name": "electrode_config",
+          "unit": "VCB | VCBB | HCB | VOA | HOA",
+          "value": "VCB"
+        },
+        {
+          "name": "arc_gap_mm",
+          "unit": "mm",
+          "value": 25.4
+        },
+        {
+          "name": "working_distance_mm",
+          "unit": "mm",
+          "value": 457.0
+        },
+        {
+          "name": "enclosure_type",
+          "unit": "box | open_air",
+          "value": "box"
+        },
+        {
+          "name": "enclosure_width_mm",
+          "unit": "mm",
+          "value": 610.0
+        },
+        {
+          "name": "enclosure_height_mm",
+          "unit": "mm",
+          "value": 610.0
+        },
+        {
+          "name": "enclosure_depth_mm",
+          "unit": "mm",
+          "value": 508.0
+        },
+        {
+          "name": "arc_duration_sec",
+          "unit": "s",
+          "value": 0.05
+        },
+        {
+          "name": "clearing_time_reduced_s",
+          "unit": "s",
+          "value": 0.1
+        }
+      ],
+      "platform": {
+        "arc_current_ka": 27.33585113375953,
+        "arc_flash_boundary_mm": 1188.3450669475537,
+        "clearing_time_full_ms": 50.0,
+        "clearing_time_governing_ms": 100.0,
+        "clearing_time_reduced_ms": 100.0,
+        "enclosure_size_correction_factor": 1.0847005753600203,
+        "equivalent_enclosure_size_in": 24.015700000000002,
+        "governing_case": "reduced",
+        "incident_energy_at_full_arc_current_cal_cm2": 3.1335235660059952,
+        "incident_energy_at_reduced_arc_current_cal_cm2": 5.525777344442891,
+        "incident_energy_governing_cal_cm2": 5.525777344442891,
+        "reduced_arc_current_ka": 23.966609702750073,
+        "variation_correction_factor": 0.2465071538854317
+      },
+      "platform_refusal": null,
+      "published": {},
+      "source": "تركيبة اختبارية داخل نطاق صلاحية المعيار (ليست مثالاً من المعيار)"
+    },
+    {
+      "case_id": "V-03",
+      "description": "0.6 kV، أقطاب HCB داخل صندوق",
+      "inputs": {
+        "arc_duration_sec": 0.08,
+        "arc_gap_mm": 32.0,
+        "bolted_fault_current_ka": 30.0,
+        "clearing_time_reduced_s": 0.16,
+        "electrode_config": "HCB",
+        "enclosure_depth_mm": 500.0,
+        "enclosure_height_mm": 700.0,
+        "enclosure_type": "box",
+        "enclosure_width_mm": 700.0,
+        "voltage_kv": 0.6,
+        "working_distance_mm": 500.0
+      },
+      "inputs_with_units": [
+        {
+          "name": "voltage_kv",
+          "unit": "kV",
+          "value": 0.6
+        },
+        {
+          "name": "bolted_fault_current_ka",
+          "unit": "kA",
+          "value": 30.0
+        },
+        {
+          "name": "electrode_config",
+          "unit": "VCB | VCBB | HCB | VOA | HOA",
+          "value": "HCB"
+        },
+        {
+          "name": "arc_gap_mm",
+          "unit": "mm",
+          "value": 32.0
+        },
+        {
+          "name": "working_distance_mm",
+          "unit": "mm",
+          "value": 500.0
+        },
+        {
+          "name": "enclosure_type",
+          "unit": "box | open_air",
+          "value": "box"
+        },
+        {
+          "name": "enclosure_width_mm",
+          "unit": "mm",
+          "value": 700.0
+        },
+        {
+          "name": "enclosure_height_mm",
+          "unit": "mm",
+          "value": 700.0
+        },
+        {
+          "name": "enclosure_depth_mm",
+          "unit": "mm",
+          "value": 500.0
+        },
+        {
+          "name": "arc_duration_sec",
+          "unit": "s",
+          "value": 0.08
+        },
+        {
+          "name": "clearing_time_reduced_s",
+          "unit": "s",
+          "value": 0.16
+        }
+      ],
+      "platform": {
+        "arc_current_ka": 23.034424922462897,
+        "arc_flash_boundary_mm": 1662.9618761453069,
+        "clearing_time_full_ms": 80.0,
+        "clearing_time_governing_ms": 160.0,
+        "clearing_time_reduced_ms": 160.0,
+        "enclosure_size_correction_factor": 1.069920534072292,
+        "equivalent_enclosure_size_in": 26.751181102362207,
+        "governing_case": "reduced",
+        "incident_energy_at_full_arc_current_cal_cm2": 7.950807408525487,
+        "incident_energy_at_reduced_arc_current_cal_cm2": 13.76141817156253,
+        "incident_energy_governing_cal_cm2": 13.76141817156253,
+        "reduced_arc_current_ka": 20.03460632183736,
+        "variation_correction_factor": 0.26046394565728004
+      },
+      "platform_refusal": null,
+      "published": {},
+      "source": "تركيبة اختبارية داخل نطاق صلاحية المعيار (ليست مثالاً من المعيار)"
+    },
+    {
+      "case_id": "V-04",
+      "description": "جهد متوسط 4.16 kV، تيار 25 kA، صندوق صغير",
+      "inputs": {
+        "arc_duration_sec": 0.15,
+        "arc_gap_mm": 104.0,
+        "bolted_fault_current_ka": 25.0,
+        "clearing_time_reduced_s": 0.3,
+        "electrode_config": "VCB",
+        "enclosure_depth_mm": 508.0,
+        "enclosure_height_mm": 508.0,
+        "enclosure_type": "box",
+        "enclosure_width_mm": 508.0,
+        "voltage_kv": 4.16,
+        "working_distance_mm": 914.0
+      },
+      "inputs_with_units": [
+        {
+          "name": "voltage_kv",
+          "unit": "kV",
+          "value": 4.16
+        },
+        {
+          "name": "bolted_fault_current_ka",
+          "unit": "kA",
+          "value": 25.0
+        },
+        {
+          "name": "electrode_config",
+          "unit": "VCB | VCBB | HCB | VOA | HOA",
+          "value": "VCB"
+        },
+        {
+          "name": "arc_gap_mm",
+          "unit": "mm",
+          "value": 104.0
+        },
+        {
+          "name": "working_distance_mm",
+          "unit": "mm",
+          "value": 914.0
+        },
+        {
+          "name": "enclosure_type",
+          "unit": "box | open_air",
+          "value": "box"
+        },
+        {
+          "name": "enclosure_width_mm",
+          "unit": "mm",
+          "value": 508.0
+        },
+        {
+          "name": "enclosure_height_mm",
+          "unit": "mm",
+          "value": 508.0
+        },
+        {
+          "name": "enclosure_depth_mm",
+          "unit": "mm",
+          "value": 508.0
+        },
+        {
+          "name": "arc_duration_sec",
+          "unit": "s",
+          "value": 0.15
+        },
+        {
+          "name": "clearing_time_reduced_s",
+          "unit": "s",
+          "value": 0.3
+        }
+      ],
+      "platform": {
+        "arc_current_ka": 21.428133610453013,
+        "arc_flash_boundary_mm": 3297.4774609497163,
+        "clearing_time_full_ms": 150.0,
+        "clearing_time_governing_ms": 300.0,
+        "clearing_time_reduced_ms": 300.0,
+        "enclosure_size_correction_factor": 0.9998991067995168,
+        "equivalent_enclosure_size_in": 19.99996,
+        "governing_case": "reduced",
+        "incident_energy_at_full_arc_current_cal_cm2": 4.633069063771959,
+        "incident_energy_at_reduced_arc_current_cal_cm2": 8.988567706827423,
+        "incident_energy_governing_cal_cm2": 8.988567706827423,
+        "reduced_arc_current_ka": 20.92594390737169,
+        "variation_correction_factor": 0.04687199662002728
+      },
+      "platform_refusal": null,
+      "published": {},
+      "source": "تركيبة اختبارية داخل نطاق صلاحية المعيار (ليست مثالاً من المعيار)"
+    },
+    {
+      "case_id": "V-05",
+      "description": "جهد متوسط 4.16 kV، تيار 12 kA، أقطاب VCBB",
+      "inputs": {
+        "arc_duration_sec": 0.2,
+        "arc_gap_mm": 104.0,
+        "bolted_fault_current_ka": 12.0,
+        "clearing_time_reduced_s": 0.4,
+        "electrode_config": "VCBB",
+        "enclosure_depth_mm": 508.0,
+        "enclosure_height_mm": 1143.0,
+        "enclosure_type": "box",
+        "enclosure_width_mm": 762.0,
+        "voltage_kv": 4.16,
+        "working_distance_mm": 900.0
+      },
+      "inputs_with_units": [
+        {
+          "name": "voltage_kv",
+          "unit": "kV",
+          "value": 4.16
+        },
+        {
+          "name": "bolted_fault_current_ka",
+          "unit": "kA",
+          "value": 12.0
+        },
+        {
+          "name": "electrode_config",
+          "unit": "VCB | VCBB | HCB | VOA | HOA",
+          "value": "VCBB"
+        },
+        {
+          "name": "arc_gap_mm",
+          "unit": "mm",
+          "value": 104.0
+        },
+        {
+          "name": "working_distance_mm",
+          "unit": "mm",
+          "value": 900.0
+        },
+        {
+          "name": "enclosure_type",
+          "unit": "box | open_air",
+          "value": "box"
+        },
+        {
+          "name": "enclosure_width_mm",
+          "unit": "mm",
+          "value": 762.0
+        },
+        {
+          "name": "enclosure_height_mm",
+          "unit": "mm",
+          "value": 1143.0
+        },
+        {
+          "name": "enclosure_depth_mm",
+          "unit": "mm",
+          "value": 508.0
+        },
+        {
+          "name": "arc_duration_sec",
+          "unit": "s",
+          "value": 0.2
+        },
+        {
+          "name": "clearing_time_reduced_s",
+          "unit": "s",
+          "value": 0.4
+        }
+      ],
+      "platform": {
+        "arc_current_ka": 10.823249891456172,
+        "arc_flash_boundary_mm": 2506.636509110734,
+        "clearing_time_full_ms": 200.0,
+        "clearing_time_governing_ms": 400.0,
+        "clearing_time_reduced_ms": 400.0,
+        "enclosure_size_correction_factor": 1.2082427874399997,
+        "equivalent_enclosure_size_in": 32.785,
+        "governing_case": "reduced",
+        "incident_energy_at_full_arc_current_cal_cm2": 3.5050541375865554,
+        "incident_energy_at_reduced_arc_current_cal_cm2": 7.07982671260216,
+        "incident_energy_governing_cal_cm2": 7.07982671260216,
+        "reduced_arc_current_ka": 10.589076370207973,
+        "variation_correction_factor": 0.04327231166177792
+      },
+      "platform_refusal": null,
+      "published": {},
+      "source": "تركيبة اختبارية داخل نطاق صلاحية المعيار (ليست مثالاً من المعيار)"
+    },
+    {
+      "case_id": "V-06",
+      "description": "جهد عالٍ 13.8 kV، أقطاب HCB، فجوة 152.4 mm",
+      "inputs": {
+        "arc_duration_sec": 0.1,
+        "arc_gap_mm": 152.4,
+        "bolted_fault_current_ka": 20.0,
+        "clearing_time_reduced_s": 0.2,
+        "electrode_config": "HCB",
+        "enclosure_depth_mm": 660.0,
+        "enclosure_height_mm": 660.0,
+        "enclosure_type": "box",
+        "enclosure_width_mm": 660.0,
+        "voltage_kv": 13.8,
+        "working_distance_mm": 914.0
+      },
+      "inputs_with_units": [
+        {
+          "name": "voltage_kv",
+          "unit": "kV",
+          "value": 13.8
+        },
+        {
+          "name": "bolted_fault_current_ka",
+          "unit": "kA",
+          "value": 20.0
+        },
+        {
+          "name": "electrode_config",
+          "unit": "VCB | VCBB | HCB | VOA | HOA",
+          "value": "HCB"
+        },
+        {
+          "name": "arc_gap_mm",
+          "unit": "mm",
+          "value": 152.4
+        },
+        {
+          "name": "working_distance_mm",
+          "unit": "mm",
+          "value": 914.0
+        },
+        {
+          "name": "enclosure_type",
+          "unit": "box | open_air",
+          "value": "box"
+        },
+        {
+          "name": "enclosure_width_mm",
+          "unit": "mm",
+          "value": 660.0
+        },
+        {
+          "name": "enclosure_height_mm",
+          "unit": "mm",
+          "value": 660.0
+        },
+        {
+          "name": "enclosure_depth_mm",
+          "unit": "mm",
+          "value": 660.0
+        },
+        {
+          "name": "arc_duration_sec",
+          "unit": "s",
+          "value": 0.1
+        },
+        {
+          "name": "clearing_time_reduced_s",
+          "unit": "s",
+          "value": 0.2
+        }
+      ],
+      "platform": {
+        "arc_current_ka": 18.111502254060873,
+        "arc_flash_boundary_mm": 3516.6717156642535,
+        "clearing_time_full_ms": 100.0,
+        "clearing_time_governing_ms": 200.0,
+        "clearing_time_reduced_ms": 200.0,
+        "enclosure_size_correction_factor": 1.0628574156742279,
+        "equivalent_enclosure_size_in": 25.9842,
+        "governing_case": "reduced",
+        "incident_energy_at_full_arc_current_cal_cm2": 5.7023535453075285,
+        "incident_energy_at_reduced_arc_current_cal_cm2": 11.197537814184374,
+        "incident_energy_governing_cal_cm2": 11.197537814184374,
+        "reduced_arc_current_ka": 17.900588130843698,
+        "variation_correction_factor": 0.023290627167040723
+      },
+      "platform_refusal": null,
+      "published": {},
+      "source": "تركيبة اختبارية داخل نطاق صلاحية المعيار (ليست مثالاً من المعيار)"
+    },
+    {
+      "case_id": "V-07",
+      "description": "جهد عالٍ 13.8 kV، أقطاب VCB، صندوق كبير",
+      "inputs": {
+        "arc_duration_sec": 0.083,
+        "arc_gap_mm": 152.4,
+        "bolted_fault_current_ka": 20.0,
+        "clearing_time_reduced_s": 0.166,
+        "electrode_config": "VCB",
+        "enclosure_depth_mm": 600.0,
+        "enclosure_height_mm": 900.0,
+        "enclosure_type": "box",
+        "enclosure_width_mm": 900.0,
+        "voltage_kv": 13.8,
+        "working_distance_mm": 1000.0
+      },
+      "inputs_with_units": [
+        {
+          "name": "voltage_kv",
+          "unit": "kV",
+          "value": 13.8
+        },
+        {
+          "name": "bolted_fault_current_ka",
+          "unit": "kA",
+          "value": 20.0
+        },
+        {
+          "name": "electrode_config",
+          "unit": "VCB | VCBB | HCB | VOA | HOA",
+          "value": "VCB"
+        },
+        {
+          "name": "arc_gap_mm",
+          "unit": "mm",
+          "value": 152.4
+        },
+        {
+          "name": "working_distance_mm",
+          "unit": "mm",
+          "value": 1000.0
+        },
+        {
+          "name": "enclosure_type",
+          "unit": "box | open_air",
+          "value": "box"
+        },
+        {
+          "name": "enclosure_width_mm",
+          "unit": "mm",
+          "value": 900.0
+        },
+        {
+          "name": "enclosure_height_mm",
+          "unit": "mm",
+          "value": 900.0
+        },
+        {
+          "name": "enclosure_depth_mm",
+          "unit": "mm",
+          "value": 600.0
+        },
+        {
+          "name": "arc_duration_sec",
+          "unit": "s",
+          "value": 0.083
+        },
+        {
+          "name": "clearing_time_reduced_s",
+          "unit": "s",
+          "value": 0.166
+        }
+      ],
+      "platform": {
+        "arc_current_ka": 18.621873801449524,
+        "arc_flash_boundary_mm": 1906.6105439190653,
+        "clearing_time_full_ms": 83.0,
+        "clearing_time_governing_ms": 166.0,
+        "clearing_time_reduced_ms": 166.0,
+        "enclosure_size_correction_factor": 1.2657594310667535,
+        "equivalent_enclosure_size_in": 34.91421653543307,
+        "governing_case": "reduced",
+        "incident_energy_at_full_arc_current_cal_cm2": 1.6272625806788903,
+        "incident_energy_at_reduced_arc_current_cal_cm2": 3.3014440779489527,
+        "incident_energy_governing_cal_cm2": 3.3014440779489527,
+        "reduced_arc_current_ka": 18.399203070243402,
+        "variation_correction_factor": 0.023914965119008702
+      },
+      "platform_refusal": null,
+      "published": {},
+      "source": "تركيبة اختبارية داخل نطاق صلاحية المعيار (ليست مثالاً من المعيار)"
+    },
+    {
+      "case_id": "V-08",
+      "description": "جهد منخفض في الهواء الطلق، أقطاب VOA",
+      "inputs": {
+        "arc_duration_sec": 0.2,
+        "arc_gap_mm": 25.0,
+        "bolted_fault_current_ka": 15.0,
+        "clearing_time_reduced_s": 0.4,
+        "electrode_config": "VOA",
+        "enclosure_type": "open_air",
+        "voltage_kv": 0.48,
+        "working_distance_mm": 457.0
+      },
+      "inputs_with_units": [
+        {
+          "name": "voltage_kv",
+          "unit": "kV",
+          "value": 0.48
+        },
+        {
+          "name": "bolted_fault_current_ka",
+          "unit": "kA",
+          "value": 15.0
+        },
+        {
+          "name": "electrode_config",
+          "unit": "VCB | VCBB | HCB | VOA | HOA",
+          "value": "VOA"
+        },
+        {
+          "name": "arc_gap_mm",
+          "unit": "mm",
+          "value": 25.0
+        },
+        {
+          "name": "working_distance_mm",
+          "unit": "mm",
+          "value": 457.0
+        },
+        {
+          "name": "enclosure_type",
+          "unit": "box | open_air",
+          "value": "open_air"
+        },
+        {
+          "name": "enclosure_width_mm",
+          "unit": "mm",
+          "value": null
+        },
+        {
+          "name": "enclosure_height_mm",
+          "unit": "mm",
+          "value": null
+        },
+        {
+          "name": "enclosure_depth_mm",
+          "unit": "mm",
+          "value": null
+        },
+        {
+          "name": "arc_duration_sec",
+          "unit": "s",
+          "value": 0.2
+        },
+        {
+          "name": "clearing_time_reduced_s",
+          "unit": "s",
+          "value": 0.4
+        }
+      ],
+      "platform": {
+        "arc_current_ka": 10.170120122974017,
+        "arc_flash_boundary_mm": 1032.9545212465205,
+        "clearing_time_full_ms": 200.0,
+        "clearing_time_governing_ms": 400.0,
+        "clearing_time_reduced_ms": 400.0,
+        "enclosure_size_correction_factor": 1.0,
+        "equivalent_enclosure_size_in": null,
+        "governing_case": "reduced",
+        "incident_energy_at_full_arc_current_cal_cm2": 2.5083965553588623,
+        "incident_energy_at_reduced_arc_current_cal_cm2": 4.417096805131594,
+        "incident_energy_governing_cal_cm2": 4.417096805131594,
+        "reduced_arc_current_ka": 8.950977009092036,
+        "variation_correction_factor": 0.23974999294806204
+      },
+      "platform_refusal": null,
+      "published": {},
+      "source": "تركيبة اختبارية داخل نطاق صلاحية المعيار (ليست مثالاً من المعيار)"
+    },
+    {
+      "case_id": "V-09",
+      "description": "جهد منخفض في الهواء الطلق، تيار 35 kA، أقطاب HOA",
+      "inputs": {
+        "arc_duration_sec": 0.1,
+        "arc_gap_mm": 32.0,
+        "bolted_fault_current_ka": 35.0,
+        "clearing_time_reduced_s": 0.2,
+        "electrode_config": "HOA",
+        "enclosure_type": "open_air",
+        "voltage_kv": 0.48,
+        "working_distance_mm": 610.0
+      },
+      "inputs_with_units": [
+        {
+          "name": "voltage_kv",
+          "unit": "kV",
+          "value": 0.48
+        },
+        {
+          "name": "bolted_fault_current_ka",
+          "unit": "kA",
+          "value": 35.0
+        },
+        {
+          "name": "electrode_config",
+          "unit": "VCB | VCBB | HCB | VOA | HOA",
+          "value": "HOA"
+        },
+        {
+          "name": "arc_gap_mm",
+          "unit": "mm",
+          "value": 32.0
+        },
+        {
+          "name": "working_distance_mm",
+          "unit": "mm",
+          "value": 610.0
+        },
+        {
+          "name": "enclosure_type",
+          "unit": "box | open_air",
+          "value": "open_air"
+        },
+        {
+          "name": "enclosure_width_mm",
+          "unit": "mm",
+          "value": null
+        },
+        {
+          "name": "enclosure_height_mm",
+          "unit": "mm",
+          "value": null
+        },
+        {
+          "name": "enclosure_depth_mm",
+          "unit": "mm",
+          "value": null
+        },
+        {
+          "name": "arc_duration_sec",
+          "unit": "s",
+          "value": 0.1
+        },
+        {
+          "name": "clearing_time_reduced_s",
+          "unit": "s",
+          "value": 0.2
+        }
+      ],
+      "platform": {
+        "arc_current_ka": 17.559793432388318,
+        "arc_flash_boundary_mm": 1375.9139913022132,
+        "clearing_time_full_ms": 100.0,
+        "clearing_time_governing_ms": 200.0,
+        "clearing_time_reduced_ms": 200.0,
+        "enclosure_size_correction_factor": 1.0,
+        "equivalent_enclosure_size_in": null,
+        "governing_case": "reduced",
+        "incident_energy_at_full_arc_current_cal_cm2": 3.535761306934194,
+        "incident_energy_at_reduced_arc_current_cal_cm2": 6.055800162751084,
+        "incident_energy_governing_cal_cm2": 6.055800162751084,
+        "reduced_arc_current_ka": 15.12753119904476,
+        "variation_correction_factor": 0.2770262922179199
+      },
+      "platform_refusal": null,
+      "published": {},
+      "source": "تركيبة اختبارية داخل نطاق صلاحية المعيار (ليست مثالاً من المعيار)"
+    },
+    {
+      "case_id": "V-10",
+      "description": "0.69 kV، أقطاب VCBB، صندوق 600×600×500",
+      "inputs": {
+        "arc_duration_sec": 0.12,
+        "arc_gap_mm": 32.0,
+        "bolted_fault_current_ka": 25.0,
+        "clearing_time_reduced_s": 0.24,
+        "electrode_config": "VCBB",
+        "enclosure_depth_mm": 500.0,
+        "enclosure_height_mm": 600.0,
+        "enclosure_type": "box",
+        "enclosure_width_mm": 600.0,
+        "voltage_kv": 0.69,
+        "working_distance_mm": 457.0
+      },
+      "inputs_with_units": [
+        {
+          "name": "voltage_kv",
+          "unit": "kV",
+          "value": 0.69
+        },
+        {
+          "name": "bolted_fault_current_ka",
+          "unit": "kA",
+          "value": 25.0
+        },
+        {
+          "name": "electrode_config",
+          "unit": "VCB | VCBB | HCB | VOA | HOA",
+          "value": "VCBB"
+        },
+        {
+          "name": "arc_gap_mm",
+          "unit": "mm",
+          "value": 32.0
+        },
+        {
+          "name": "working_distance_mm",
+          "unit": "mm",
+          "value": 457.0
+        },
+        {
+          "name": "enclosure_type",
+          "unit": "box | open_air",
+          "value": "box"
+        },
+        {
+          "name": "enclosure_width_mm",
+          "unit": "mm",
+          "value": 600.0
+        },
+        {
+          "name": "enclosure_height_mm",
+          "unit": "mm",
+          "value": 600.0
+        },
+        {
+          "name": "enclosure_depth_mm",
+          "unit": "mm",
+          "value": 500.0
+        },
+        {
+          "name": "arc_duration_sec",
+          "unit": "s",
+          "value": 0.12
+        },
+        {
+          "name": "clearing_time_reduced_s",
+          "unit": "s",
+          "value": 0.24
+        }
+      ],
+      "platform": {
+        "arc_current_ka": 21.534810456534615,
+        "arc_flash_boundary_mm": 1876.438842561034,
+        "clearing_time_full_ms": 120.0,
+        "clearing_time_governing_ms": 240.0,
+        "clearing_time_reduced_ms": 240.0,
+        "enclosure_size_correction_factor": 1.0688435321215999,
+        "equivalent_enclosure_size_in": 23.622,
+        "governing_case": "reduced",
+        "incident_energy_at_full_arc_current_cal_cm2": 8.405650401859807,
+        "incident_energy_at_reduced_arc_current_cal_cm2": 15.389308151046398,
+        "incident_energy_governing_cal_cm2": 15.389308151046398,
+        "reduced_arc_current_ka": 19.347631765721154,
+        "variation_correction_factor": 0.20312959756279386
+      },
+      "platform_refusal": null,
+      "published": {},
+      "source": "تركيبة اختبارية داخل نطاق صلاحية المعيار (ليست مثالاً من المعيار)"
+    },
+    {
+      "case_id": "R-01",
+      "description": "عرض الصندوق 508 mm أصغر من أربعة أمثال الفجوة (4 × 152.4 = 609.6 mm)",
+      "inputs": {
+        "arc_duration_sec": 0.1,
+        "arc_gap_mm": 152.4,
+        "bolted_fault_current_ka": 20.0,
+        "clearing_time_reduced_s": 0.2,
+        "electrode_config": "HCB",
+        "enclosure_depth_mm": 508.0,
+        "enclosure_height_mm": 508.0,
+        "enclosure_type": "box",
+        "enclosure_width_mm": 508.0,
+        "voltage_kv": 13.8,
+        "working_distance_mm": 914.0
+      },
+      "inputs_with_units": [
+        {
+          "name": "voltage_kv",
+          "unit": "kV",
+          "value": 13.8
+        },
+        {
+          "name": "bolted_fault_current_ka",
+          "unit": "kA",
+          "value": 20.0
+        },
+        {
+          "name": "electrode_config",
+          "unit": "VCB | VCBB | HCB | VOA | HOA",
+          "value": "HCB"
+        },
+        {
+          "name": "arc_gap_mm",
+          "unit": "mm",
+          "value": 152.4
+        },
+        {
+          "name": "working_distance_mm",
+          "unit": "mm",
+          "value": 914.0
+        },
+        {
+          "name": "enclosure_type",
+          "unit": "box | open_air",
+          "value": "box"
+        },
+        {
+          "name": "enclosure_width_mm",
+          "unit": "mm",
+          "value": 508.0
+        },
+        {
+          "name": "enclosure_height_mm",
+          "unit": "mm",
+          "value": 508.0
+        },
+        {
+          "name": "enclosure_depth_mm",
+          "unit": "mm",
+          "value": 508.0
+        },
+        {
+          "name": "arc_duration_sec",
+          "unit": "s",
+          "value": 0.1
+        },
+        {
+          "name": "clearing_time_reduced_s",
+          "unit": "s",
+          "value": 0.2
+        }
+      ],
+      "platform": null,
+      "platform_refusal": "enclosure_width_mm = 508 mm is smaller than four times the gap (4 × 152.4 = 609.6 mm); the IEEE 1584-2018 model does not apply to this enclosure",
+      "published": {},
+      "source": "خارج نطاق صلاحية المعيار عمداً: ترفضها المنصة ولا تُقارن"
+    }
+  ],
+  "comparable_cases": 12,
+  "not_an_approval": true,
+  "package": "arc_flash_etap_comparison",
+  "purpose": "مقارنة قيم المنصة المرجعية (IEEE 1584-2018) بقيم ETAP حالة بحالة — ليست سجل اعتماد",
+  "reference": {
+    "commit": "2a4bd82c6cbbef533f6d7e8f120e212e91a4f7cf",
+    "source": "github.com/LiaungYip/arcflash"
+  },
+  "standard": "IEEE 1584-2018",
+  "units": {
+    "arc_flash_boundary": "mm",
+    "clearing_time": "ms",
+    "current": "kA",
+    "incident_energy": "cal/cm² (المنصة تحسب J/cm² وتعرض cal/cm² = J/cm² ÷ 4.184)"
+  }
+}

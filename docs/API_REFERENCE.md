@@ -536,7 +536,9 @@ Execute a short circuit analysis compliant with IEC 60909.
 
 ### POST /api/v1/studies/run (Arc Flash)
 
-Execute an arc flash hazard analysis per IEEE 1584-2018 and NFPA 70E.
+> **Status (2027-01-02): quarantined.** `arc_flash` is refused with 403 `ARC_FLASH_SIMPLIFIED_MODEL_BLOCKED`. The IEEE 1584-2018 incident-energy method is implemented through the vendored reference arcflash@2a4bd82 behind a closed flag that opens only after a protection engineer's approval record (`docs/arc_flash/REFERENCE_PATH.md`); its results carry `incident_energy_cal_cm2`, `arc_flash_boundary_mm`, `governing_case` and `method`, and no PPE category. The request and response below show the historical shape of the quarantined simplified engine and are kept for reference only.
+
+Execute an arc flash hazard analysis (IEEE 1584-2018 incident-energy method on the reference path).
 
 **Request (arc_flash study_type):**
 ```json

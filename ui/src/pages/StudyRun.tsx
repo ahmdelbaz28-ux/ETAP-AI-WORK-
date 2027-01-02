@@ -364,6 +364,15 @@ function downloadResultCsv(result: Record<string, unknown>, studyType?: string) 
 }
 
 // Helper to format metric values without synthetic fallback numbers
+/** Owner round 4: a result of the IEEE 1584-2018 reference path (incident energy method). */
+export function isReferenceArcFlash(data: Record<string, unknown>): boolean {
+  return (
+    data.model_type === "ieee1584_2018_reference" &&
+    typeof data.calculation_engine === "string" &&
+    data.calculation_engine.startsWith("arcflash@")
+  );
+}
+
 function formatMetricValue(val: unknown): string {
   if (val === null || val === undefined || val === "") {
     return "Not returned";
@@ -408,16 +417,19 @@ function ResultSummary({
     } else if (rawCompliance === "ENGINEERING_INVARIANTS_PASS") {
       evidenceCategory = "ENGINEERING_INVARIANTS_PASS";
     } else if (capabilityId === "arc_flash") {
-      evidenceCategory = "NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL";
+      evidenceCategory = isReferenceArcFlash(data) ? "IEEE_1584_2018_REFERENCE" : "NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL";
     } else {
       evidenceCategory = "UNVERIFIED";
     }
   }
+  if (capabilityId === "arc_flash" && isReferenceArcFlash(data)) {
+    evidenceCategory = "IEEE_1584_2018_REFERENCE";
+  }
 
   const isEducational =
     evidenceCategory === "NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL" ||
-    rawCompliance.includes("EDUCATIONAL") ||
-    capabilityId === "arc_flash";
+    (rawCompliance.includes("EDUCATIONAL") && !isReferenceArcFlash(data)) ||
+    (capabilityId === "arc_flash" && !isReferenceArcFlash(data));
 
   const isEarthGrid = capabilityId === "earth_grid";
 
@@ -455,7 +467,17 @@ function ResultSummary({
       { label: "Incident Energy", value: formatMetricValue(ie), unit: "cal/cm²", icon: Zap },
       { label: "Arc Flash Boundary", value: formatMetricValue(afb), unit: "mm", icon: AlertTriangle },
       { label: "Working Distance", value: formatMetricValue(wd), unit: "mm", icon: BarChart3 },
-      { label: "Hazard Category", value: "Educational Only", unit: "Non-Certified", icon: Clock },
+      isReferenceArcFlash(data)
+        ? {
+            label: "Method",
+            value: "IEEE 1584-2018 incident energy",
+            unit:
+              typeof data.governing_case === "string" && data.governing_case
+                ? `governing: ${data.governing_case}`
+                : "no PPE category",
+            icon: Clock,
+          }
+        : { label: "Hazard Category", value: "Educational Only", unit: "Non-Certified", icon: Clock },
     );
   } else if (capabilityId === "earth_grid") {
     const safety = (data.safety_evaluation || data.safety || {}) as Record<string, unknown>;

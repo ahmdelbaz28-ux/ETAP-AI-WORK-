@@ -61,7 +61,7 @@ AhmedETAP v2.4.0 is an enterprise-grade autonomous engineering intelligence plat
 | Load Flow Analysis | Newton-Raphson (Analytical Jacobian) | Shipped (`engine/engine.py:32`) |
 | Fast Decoupled Load Flow | Stott-Alsac (XB / BX) | Shipped (`load_flow/fast_decoupled.py`) |
 | Short Circuit Analysis | IEC 60909 (Driving-point) | Shipped (`fault_analysis/fault.py:45`) |
-| Arc Flash Analysis | IEEE 1584-2018 | Shipped (ST-published validated: `fault_analysis/arc_flash_engine.py:261`) |
+| Arc Flash Analysis | IEEE 1584-2018 | Reference path implemented (arcflash@2a4bd82; closed until a protection engineer's approval record); simplified model quarantined |
 | Harmonic Analysis | IEEE 519-2022 | Shipped (`fault_analysis/harmonic_analysis.py`, `agents/registry.py:57`) |
 | Protection Coordination | IEC 60255 (Pairwise grading) | Shipped (`coordination/coordination.py:52`) |
 | Optimal Power Flow | DC-OPF / AC-OPF | Shipped (`load_flow/optimal_power_flow.py`, `agents/registry.py:58`) |

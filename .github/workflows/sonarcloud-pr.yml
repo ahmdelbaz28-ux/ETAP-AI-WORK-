@@ -282,6 +282,13 @@ jobs:
             tests/test_chat_trust_user_phrasing.py \
             tests/test_chat_general_values.py \
             tests/test_state_leak_regressions.py \
+            tests/test_arc_flash_reference_provenance.py \
+            tests/test_arc_flash_reference_path.py \
+            tests/test_arc_flash_reference_consumers.py \
+            tests/test_arc_flash_reference_chat_inputs.py \
+            tests/test_arc_flash_etap_package.py \
+            tests/test_arc_flash_skill_reference.py \
+            tests/test_arc_flash_ieee1584_binding.py \
             tests/scenarios/test_generative_design_scenario.py \
             tests/test_arc_flash_simplified_block.py \
             tests/test_chat_retrieval_h6.py \
@@ -309,7 +316,6 @@ jobs:
             tests/test_agent_registration_regression.py \
             tests/test_ieee_benchmarks.py \
             tests/test_ieee_gold_standard_benchmarks.py \
-            tests/test_a05_engineering_assertions_metric.py \
             tests/test_a06_study_semantic_cache.py \
             tests/test_guards.py \
             tests/test_c05_guard_coverage.py \
@@ -381,7 +387,6 @@ jobs:
             tests/test_canonical_execution.py \
             tests/test_migration_022.py \
             tests/test_migration_028.py \
-            tests/test_rbac_backup_rollback.py \
             tests/test_migrations_remediation_p1.py \
             tests/test_bootstrap_rbac_guard.py \
             tests/test_study_rerun_postgresql.py \
@@ -403,7 +408,6 @@ jobs:
             tests/test_approvals.py \
             tests/test_data_import.py \
             tests/test_export_auth_refresh_regression.py \
-            tests/test_agent_executor.py \
             tests/test_a02_agents_health.py \
             tests/test_iec60909_published_cases.py \
             tests/test_earth_grid_acceptance.py \

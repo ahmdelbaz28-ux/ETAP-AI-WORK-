@@ -415,19 +415,27 @@ def simulate_protection_coordination(
 
 @dataclass
 class ArcFlashResult:
-    """Result of arc flash calculation."""
+    """Result of arc flash calculation.
+
+    Owner round 4: with the platform's IEEE 1584-2018 reference path open the values come from
+    that path (incident energy method) and ``ppe_category`` / ``ppe_min_rating_cal_cm2`` are
+    None — no PPE category is derived. The legacy example below is a simplified illustration
+    with the 2002-era low-voltage equations, not the 2018 standard; its category table is
+    illustrative only.
+    """
 
     bolted_fault_current_ka: float
     arcing_current_ka: float
     arcing_time_s: float
     working_distance_mm: float
     conductor_gap_mm: float
-    incident_energy_cal_cm2: float
-    arc_flash_boundary_ft: float
-    ppe_category: int
-    ppe_min_rating_cal_cm2: float
+    incident_energy_cal_cm2: float | None
+    arc_flash_boundary_ft: float | None
+    ppe_category: int | None
+    ppe_min_rating_cal_cm2: float | None
     assumptions: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    method: str = "simplified illustration (2002-era low-voltage equations, not IEEE 1584-2018)"
 
 
 # PPE Category table (NFPA 70E — verified from skill Section 9.2)
@@ -448,6 +456,90 @@ def determine_ppe_category(incident_energy_cal_cm2: float) -> tuple[int, float]:
     return 4, 40.0
 
 
+def _reference_arc_flash_if_open(
+    bolted_fault_current_ka: float,
+    voltage_v: float,
+    arcing_time_s: float,
+    working_distance_mm: float,
+    conductor_gap_mm: float,
+    electrode_config: str | None,
+    enclosure_width_mm: float | None,
+    enclosure_height_mm: float | None,
+    enclosure_depth_mm: float | None,
+) -> ArcFlashResult | None:
+    """The platform's IEEE 1584-2018 reference path when it is open; None when it is closed.
+
+    Owner round 4. The path needs the electrode configuration and, for an enclosed
+    configuration, the enclosure dimensions — nothing is assumed here.
+    """
+    import sys as _sys
+    from pathlib import Path as _Path
+
+    root = str(_Path(__file__).resolve().parents[3])
+    if root not in _sys.path:
+        _sys.path.insert(0, root)
+    try:
+        from fault_analysis.arc_flash_ieee1584 import ArcFlashInputError
+        from fault_analysis.arc_flash_reference import (
+            calculate_reference_arc_flash,
+            reference_mode_enabled,
+        )
+    except ImportError:
+        return None
+    if not reference_mode_enabled():
+        return None
+
+    def _refused(reason: str) -> ArcFlashResult:
+        return ArcFlashResult(
+            bolted_fault_current_ka=bolted_fault_current_ka,
+            arcing_current_ka=float("nan"),
+            arcing_time_s=arcing_time_s,
+            working_distance_mm=working_distance_mm,
+            conductor_gap_mm=conductor_gap_mm,
+            incident_energy_cal_cm2=None,
+            arc_flash_boundary_ft=None,
+            ppe_category=None,
+            ppe_min_rating_cal_cm2=None,
+            warnings=[reason],
+            method="IEEE 1584-2018 incident energy method — not calculated",
+        )
+
+    if electrode_config is None:
+        return _refused("electrode_config is required on the IEEE 1584-2018 reference path (VCB, VCBB, HCB, VOA, HOA)")
+    parameters = {
+        "voltage_kv": voltage_v / 1000.0,
+        "bolted_fault_current_ka": bolted_fault_current_ka,
+        "arc_duration_sec": arcing_time_s,
+        "working_distance_mm": working_distance_mm,
+        "arc_gap_mm": conductor_gap_mm,
+        "electrode_config": electrode_config,
+        "enclosure_type": "box",
+        "enclosure_width_mm": enclosure_width_mm,
+        "enclosure_height_mm": enclosure_height_mm,
+        "enclosure_depth_mm": enclosure_depth_mm,
+    }
+    if electrode_config.upper() in ("VOA", "HOA"):
+        parameters["enclosure_type"] = "open"
+    try:
+        reference = calculate_reference_arc_flash(parameters)
+    except ArcFlashInputError as err:
+        return _refused(str(err))
+    return ArcFlashResult(
+        bolted_fault_current_ka=bolted_fault_current_ka,
+        arcing_current_ka=reference["arc_current_ka"],
+        arcing_time_s=arcing_time_s,
+        working_distance_mm=working_distance_mm,
+        conductor_gap_mm=conductor_gap_mm,
+        incident_energy_cal_cm2=reference["incident_energy_cal_cm2"],
+        arc_flash_boundary_ft=reference["arc_flash_boundary_mm"] / 304.8,
+        ppe_category=None,
+        ppe_min_rating_cal_cm2=None,
+        assumptions=[reference["method"], f"governing case: {reference['governing_case']}"],
+        warnings=["No PPE category is assigned: the arc rating is decided by a protection engineer"],
+        method=reference["method"],
+    )
+
+
 def simulate_arc_flash(
     bolted_fault_current_ka: float = 50.0,
     voltage_v: float = 480.0,
@@ -455,11 +547,20 @@ def simulate_arc_flash(
     working_distance_mm: float = 455.0,  # 18 inches
     conductor_gap_mm: float = 25.0,  # MCC typical
     equipment_type: str = "MCC",
+    electrode_config: str | None = None,
+    enclosure_width_mm: float | None = None,
+    enclosure_height_mm: float | None = None,
+    enclosure_depth_mm: float | None = None,
 ) -> ArcFlashResult:
     """
     Simulate arc flash calculation per skill Section 15.2 Example 4.
 
-    Uses IEEE 1584-2018 equations (simplified for V ≤ 1kV):
+    Owner round 4: when the platform's IEEE 1584-2018 reference path is open the values come
+    from it (see ``_reference_arc_flash_if_open``). The example below is a simplified
+    illustration with the 2002-era low-voltage equations — it is NOT the 2018 standard and its
+    category table is illustrative only.
+
+    Illustrative equations (V ≤ 1 kV):
         Iarc = 10^(0.00402 + 0.983 × log(Ibf))  [V ≤ 1 kV]
         En = 10^(K1 + K2 + 1.081 × log(Iarc) + 0.0011 × G)
         E = 4.184 × Cf × En × (t/0.2) × (610^x / D^x)
@@ -468,7 +569,22 @@ def simulate_arc_flash(
         K1 = -0.792 (MCC), K2 = 0 (ungrounded/grounded)
         Cf = 1.5 (V < 1kV), x = 1.641 (MCC distance exponent)
     """
+    reference = _reference_arc_flash_if_open(
+        bolted_fault_current_ka,
+        voltage_v,
+        arcing_time_s,
+        working_distance_mm,
+        conductor_gap_mm,
+        electrode_config,
+        enclosure_width_mm,
+        enclosure_height_mm,
+        enclosure_depth_mm,
+    )
+    if reference is not None:
+        return reference
+
     assumptions = [
+        "Simplified illustration (2002-era low-voltage equations, not IEEE 1584-2018)",
         f"Bolted fault current = {bolted_fault_current_ka} kA",
         f"Voltage = {voltage_v} V (≤ 1 kV → Cf = 1.5)",
         f"Arcing time = {arcing_time_s} s (relay + breaker clearing)",
@@ -480,7 +596,7 @@ def simulate_arc_flash(
 
     warnings: list[str] = []
 
-    # IEEE 1584-2018 coefficients for MCC
+    # Illustrative coefficients for an MCC (2002-era equations)
     K1 = -0.792
     K2 = 0.0
     Cf = 1.5  # V < 1kV  # NOSONAR - python:S117
