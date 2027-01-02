@@ -132,6 +132,9 @@ class Equipment(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     created_by: Mapped[str] = mapped_column(String(36), nullable=False)
+    # Owner decision 2027-01-02 (tenant isolation): items belong to the tenant of their creator
+    # (migration 032 backfills existing rows); every query below is scoped to the caller's tenant.
+    tenant_id: Mapped[Optional[str]] = mapped_column(String(36), index=True, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         default=lambda: datetime.now(UTC),
@@ -354,16 +357,44 @@ async def _get_category_by_id(db: AsyncSession, category_id: str) -> EquipmentCa
     return category
 
 
-async def _get_equipment_by_id(db: AsyncSession, equipment_id: str) -> Equipment:
-    """Fetch equipment by ID or raise 404."""
+def _caller_tenant(user: CurrentUser) -> str:
+    """The caller's tenant; a caller without one may not read or write the library (fail closed)."""
+    tenant_id = str(getattr(user, "tenant_id", "") or "").strip()
+    if not tenant_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="TENANT_REQUIRED: equipment is scoped to the caller's tenant",
+        )
+    return tenant_id
+
+
+def _tenant_scope(user: CurrentUser):
+    """Rows of the caller's tenant only. An administrator also sees rows that have no tenant
+    (legacy rows whose creator has none); nobody sees another tenant's rows."""
+    tenant_id = _caller_tenant(user)
+    if str(getattr(user, "role", "") or "") == "admin":
+        return or_(Equipment.tenant_id == tenant_id, Equipment.tenant_id.is_(None))
+    return Equipment.tenant_id == tenant_id
+
+
+async def _get_equipment_by_id(db: AsyncSession, equipment_id: str, user: CurrentUser) -> Equipment:
+    """Fetch equipment by ID within the caller's tenant or raise 404 (another tenant's row is
+    "not found", never "forbidden": its existence is not disclosed)."""
     result = await db.execute(select(Equipment).where(Equipment.id == equipment_id))
     equipment = result.scalar_one_or_none()
-    if equipment is None:
+    if equipment is None or not _row_visible(equipment, user):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Equipment not found: {equipment_id}",
         )
     return equipment
+
+
+def _row_visible(equipment: Equipment, user: CurrentUser) -> bool:
+    tenant_id = _caller_tenant(user)
+    if equipment.tenant_id == tenant_id:
+        return True
+    return equipment.tenant_id is None and str(getattr(user, "role", "") or "") == "admin"
 
 
 async def _build_equipment_response(
@@ -623,7 +654,7 @@ async def list_equipment(
     # Build query
     query = select(Equipment)
 
-    filters = []
+    filters = [_tenant_scope(user)]
     if category_id:
         filters.append(Equipment.category_id == category_id)
     if manufacturer:
@@ -697,6 +728,7 @@ async def create_equipment(
         tags=body.tags,
         notes=body.notes,
         created_by=user.user_id,
+        tenant_id=_caller_tenant(user),
     )
     db.add(equipment)
     await db.flush()
@@ -732,6 +764,7 @@ async def search_equipment(
 
     if category_id:
         search_filter = and_(search_filter, Equipment.category_id == category_id)
+    search_filter = and_(search_filter, _tenant_scope(user))
 
     count_result = await db.execute(
         select(func.count()).select_from(Equipment).where(search_filter)
@@ -770,7 +803,7 @@ async def export_equipment(
     category_id: str | None = Query(None, description="Filter by category"),
 ) -> Any:
     """Export all equipment (optionally filtered by category) as JSON."""
-    query = select(Equipment).where(Equipment.is_active == True)  # noqa: E712
+    query = select(Equipment).where(Equipment.is_active == True, _tenant_scope(user))  # noqa: E712
     if category_id:
         query = query.where(Equipment.category_id == category_id)
 
@@ -800,7 +833,7 @@ async def get_equipment(
     user: CurrentUser = Depends(require_permission("equipment", "read")),  # noqa: B008
 ) -> Any:
     """Get detailed information about a specific piece of equipment."""
-    equipment = await _get_equipment_by_id(db, equipment_id)
+    equipment = await _get_equipment_by_id(db, equipment_id, user)
     return await _build_equipment_response(db, equipment)
 
 
@@ -816,7 +849,7 @@ async def update_equipment(
     user: CurrentUser = Depends(require_permission("equipment", "update")),  # noqa: B008
 ) -> Any:
     """Update equipment specifications."""
-    equipment = await _get_equipment_by_id(db, equipment_id)
+    equipment = await _get_equipment_by_id(db, equipment_id, user)
 
     if body.category_id is not None:
         await _get_category_by_id(db, body.category_id)
@@ -863,7 +896,7 @@ async def delete_equipment(
     user: CurrentUser = Depends(require_permission("equipment", "delete")),  # noqa: B008
 ) -> dict[str, str]:
     """Delete a piece of equipment from the library."""
-    equipment = await _get_equipment_by_id(db, equipment_id)
+    equipment = await _get_equipment_by_id(db, equipment_id, user)
 
     await db.delete(equipment)
     await db.flush()
@@ -894,6 +927,8 @@ async def import_equipment(
     invariant. F-53479e3c5f: item count is capped and commits are batched so
     one request cannot hold a pooled DB connection in an unbounded transaction.
     """
+    import_tenant = _caller_tenant(user)
+    import_may_add_categories = str(getattr(user, "role", "") or "") == "admin"
     max_equipment_file_size = 10 * 1024 * 1024  # 10 MiB limit
     chunks: list[bytes] = []
     total_read = 0
@@ -952,6 +987,9 @@ async def import_equipment(
                     select(EquipmentCategory).where(EquipmentCategory.name == category_name)
                 )
                 category = cat_result.scalar_one_or_none()
+                if category is None and not import_may_add_categories:
+                    errors.append(f"Row {row_num}: unknown category '{category_name}' (an administrator adds categories)")
+                    continue
                 if category is None:
                     slug = _normalize_category_slug(category_name)
                     if not _CATEGORY_SLUG_RE.match(slug):
@@ -973,6 +1011,7 @@ async def import_equipment(
                     model_number=validated.model_number,
                     specs=validated.specs,
                     created_by=user.user_id,
+                    tenant_id=import_tenant,
                 )
                 db.add(equipment)
                 imported += 1
@@ -1013,6 +1052,9 @@ async def import_equipment(
                         select(EquipmentCategory).where(EquipmentCategory.name == category_name)
                     )
                     category = cat_result.scalar_one_or_none()
+                    if category is None and not import_may_add_categories:
+                        errors.append(f"Invalid category '{category_name}' for '{name}': an administrator adds categories")
+                        continue
                     if category is None:
                         slug = _normalize_category_slug(category_name)
                         if not _CATEGORY_SLUG_RE.match(slug):
@@ -1034,6 +1076,7 @@ async def import_equipment(
                         model_number=validated.model_number,
                         specs=validated.specs,
                         weight_kg=validated.weight_kg,
+                        tenant_id=import_tenant,
                         dimensions=validated.dimensions,
                         standards=validated.standards,
                         tags=validated.tags,

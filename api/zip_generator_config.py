@@ -30,7 +30,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from api.dependencies import get_api_key
+from api.dependencies import CurrentUser, get_api_key, get_optional_current_user_from_header
 from core_model.zip_load import ZIP_PRESETS, ZIPCoefficients, ZIPLoadModel
 
 _SAFE_LOG_RE = re.compile(r"[\x00-\x1f\x7f]")
@@ -308,24 +308,39 @@ def _resolve_coefficients(
     return ZIPCoefficientsModel()
 
 
-def _get_zip_load_or_404(load_id: str) -> dict[str, Any]:
-    """Retrieve a ZIP load from the in-memory store or raise 404."""
-    if load_id not in _zip_loads:
+def _caller_tenant(user: Optional[CurrentUser]) -> str:
+    """The caller's tenant. Owner decision 2027-01-02 (tenant isolation): ZIP loads and
+    generator capabilities belong to the tenant of their creator; a caller without a user
+    identity (service API key) has no tenant and may neither read nor write the store."""
+    tenant_id = str(getattr(user, "tenant_id", "") or "").strip() if user is not None else ""
+    if not tenant_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="TENANT_REQUIRED: ZIP loads are scoped to the caller's tenant",
+        )
+    return tenant_id
+
+
+def _get_zip_load_or_404(load_id: str, tenant_id: str) -> dict[str, Any]:
+    """Retrieve a ZIP load of the caller's tenant or raise 404 (another tenant's row is not found)."""
+    entry = _zip_loads.get(load_id)
+    if entry is None or entry.get("tenant_id") != tenant_id:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"ZIP load not found: {load_id}",
         )
-    return _zip_loads[load_id]
+    return entry
 
 
-def _get_generator_cap_or_404(gen_id: str) -> dict[str, Any]:
-    """Retrieve a generator capability from the in-memory store or raise 404."""
-    if gen_id not in _generator_caps:
+def _get_generator_cap_or_404(gen_id: str, tenant_id: str) -> dict[str, Any]:
+    """Retrieve a generator capability of the caller's tenant or raise 404."""
+    entry = _generator_caps.get(gen_id)
+    if entry is None or entry.get("tenant_id") != tenant_id:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Generator capability not found: {gen_id}",
         )
-    return _generator_caps[gen_id]
+    return entry
 
 
 # ---------------------------------------------------------------------------
@@ -372,8 +387,9 @@ async def list_zip_presets() -> Any:
     response_model=List[ZIPLoadConfigResponse],
     summary="List all configured ZIP loads",
 )
-async def list_zip_loads() -> Any:
-    """Return all configured ZIP load entries."""
+async def list_zip_loads(user: Optional[CurrentUser] = Depends(get_optional_current_user_from_header)) -> Any:
+    """Return the ZIP load entries of the caller's tenant."""
+    tenant_id = _caller_tenant(user)
     return [
         ZIPLoadConfigResponse(
             id=data["id"],
@@ -384,6 +400,7 @@ async def list_zip_loads() -> Any:
             preset=data.get("preset"),
         )
         for data in _zip_loads.values()
+        if data.get("tenant_id") == tenant_id
     ]
 
 
@@ -393,7 +410,10 @@ async def list_zip_loads() -> Any:
     status_code=status.HTTP_201_CREATED,
     summary="Create a new ZIP load config",
 )
-async def create_zip_load(body: ZIPLoadConfigCreateRequest) -> Any:
+async def create_zip_load(
+    body: ZIPLoadConfigCreateRequest,
+    user: Optional[CurrentUser] = Depends(get_optional_current_user_from_header),
+) -> Any:
     """Create a new ZIP load configuration.
 
     The coefficients can be specified directly or by referencing a preset
@@ -401,9 +421,11 @@ async def create_zip_load(body: ZIPLoadConfigCreateRequest) -> Any:
     If neither is given, the ``constant_power`` preset is used.
     """
     coefficients = _resolve_coefficients(body.coefficients, body.preset)
+    tenant_id = _caller_tenant(user)
     load_id = str(uuid.uuid4())
     entry: dict[str, Any] = {
         "id": load_id,
+        "tenant_id": tenant_id,
         "name": body.name,
         "p0": body.p0,
         "q0": body.q0,
@@ -430,13 +452,17 @@ async def create_zip_load(body: ZIPLoadConfigCreateRequest) -> Any:
     response_model=ZIPLoadConfigResponse,
     summary="Update a ZIP load config",
 )
-async def update_zip_load(load_id: str, body: ZIPLoadConfigUpdateRequest) -> Any:
+async def update_zip_load(
+    load_id: str,
+    body: ZIPLoadConfigUpdateRequest,
+    user: Optional[CurrentUser] = Depends(get_optional_current_user_from_header),
+) -> Any:
     """Update an existing ZIP load configuration.
 
     Only fields that are explicitly provided in the request body will be
     modified. Omitted fields retain their current values.
     """
-    existing = _get_zip_load_or_404(load_id)
+    existing = _get_zip_load_or_404(load_id, _caller_tenant(user))
 
     # Merge updated fields
     if body.name is not None:
@@ -473,9 +499,9 @@ async def update_zip_load(load_id: str, body: ZIPLoadConfigUpdateRequest) -> Any
     response_model=None,
     summary="Delete a ZIP load config",
 )
-async def delete_zip_load(load_id: str) -> None:
+async def delete_zip_load(load_id: str, user: Optional[CurrentUser] = Depends(get_optional_current_user_from_header)) -> None:
     """Delete a ZIP load configuration by ID."""
-    _get_zip_load_or_404(load_id)
+    _get_zip_load_or_404(load_id, _caller_tenant(user))
     del _zip_loads[load_id]
     logger.info("zip_load_deleted id=%s", load_id)
 
@@ -485,14 +511,18 @@ async def delete_zip_load(load_id: str) -> None:
     response_model=ZIPLoadPreviewResponse,
     summary="Calculate power at given voltage for preview",
 )
-async def preview_zip_load(load_id: str, body: ZIPLoadPreviewRequest) -> Any:
+async def preview_zip_load(
+    load_id: str,
+    body: ZIPLoadPreviewRequest,
+    user: Optional[CurrentUser] = Depends(get_optional_current_user_from_header),
+) -> Any:
     """Calculate the active and reactive power of a ZIP load at a given voltage.
 
     Uses the ZIP load model formula:
         P = P0 * (aZ * V^2 + aI * V + aP)
         Q = Q0 * (bZ * V^2 + bI * V + bP)
     """
-    data = _get_zip_load_or_404(load_id)
+    data = _get_zip_load_or_404(load_id, _caller_tenant(user))
     coeffs_dict = data["coefficients"]
     coeffs = ZIPCoefficients(
         aZ=coeffs_dict["aZ"],
@@ -517,7 +547,7 @@ async def preview_zip_load(load_id: str, body: ZIPLoadPreviewRequest) -> Any:
     response_model=List[GeneratorCapabilityResponse],
     summary="List all generator capability configs",
 )
-async def list_generators() -> Any:
+async def list_generators(user: Optional[CurrentUser] = Depends(get_optional_current_user_from_header)) -> Any:
     """Return all configured generator P-Q capability limits."""
     return [
         GeneratorCapabilityResponse(
@@ -529,6 +559,7 @@ async def list_generators() -> Any:
             min_power_reactive=data["min_power_reactive"],
         )
         for data in _generator_caps.values()
+        if data.get("tenant_id") == _caller_tenant(user)
     ]
 
 
@@ -538,14 +569,19 @@ async def list_generators() -> Any:
     status_code=status.HTTP_201_CREATED,
     summary="Create a new generator capability config",
 )
-async def create_generator(body: GeneratorCapabilityCreateRequest) -> Any:
+async def create_generator(
+    body: GeneratorCapabilityCreateRequest,
+    user: Optional[CurrentUser] = Depends(get_optional_current_user_from_header),
+) -> Any:
     """Create a new generator P-Q capability configuration.
 
     Defines the real and reactive power limits for a generator.
     """
+    tenant_id = _caller_tenant(user)
     gen_id = str(uuid.uuid4())
     entry: dict[str, Any] = {
         "id": gen_id,
+        "tenant_id": tenant_id,
         "name": body.name,
         "max_power_real": body.max_power_real,
         "max_power_reactive": body.max_power_reactive,
@@ -574,13 +610,17 @@ async def create_generator(body: GeneratorCapabilityCreateRequest) -> Any:
     response_model=GeneratorCapabilityResponse,
     summary="Update a generator capability config",
 )
-async def update_generator(gen_id: str, body: GeneratorCapabilityUpdateRequest) -> Any:
+async def update_generator(
+    gen_id: str,
+    body: GeneratorCapabilityUpdateRequest,
+    user: Optional[CurrentUser] = Depends(get_optional_current_user_from_header),
+) -> Any:
     """Update an existing generator P-Q capability configuration.
 
     Only fields that are explicitly provided in the request body will be
     modified. Omitted fields retain their current values.
     """
-    existing = _get_generator_cap_or_404(gen_id)
+    existing = _get_generator_cap_or_404(gen_id, _caller_tenant(user))
 
     # Merge updated fields
     if body.name is not None:
@@ -626,8 +666,8 @@ async def update_generator(gen_id: str, body: GeneratorCapabilityUpdateRequest) 
     response_model=None,
     summary="Delete a generator capability config",
 )
-async def delete_generator(gen_id: str) -> None:
+async def delete_generator(gen_id: str, user: Optional[CurrentUser] = Depends(get_optional_current_user_from_header)) -> None:
     """Delete a generator P-Q capability configuration by ID."""
-    _get_generator_cap_or_404(gen_id)
+    _get_generator_cap_or_404(gen_id, _caller_tenant(user))
     del _generator_caps[gen_id]
     logger.info("generator_capability_deleted id=%s", gen_id)
