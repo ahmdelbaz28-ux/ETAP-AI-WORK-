@@ -1,6 +1,6 @@
 # 📘 AhmedETAP — Complete Project Index v2.0.0
 
-> Auto-generated on **2027-01-02T02:56:33.872583+00:00** by indexer v2.0.0.
+> Auto-generated on **2027-01-02T03:38:34.504531+00:00** by indexer v2.0.0.
 > Re-run `python indexer.py` to refresh.
 
 ---
@@ -10,12 +10,12 @@
 | Metric | Count |
 |:---|---:|
 | Python | Packages | 41 |
-| Python | Files | 446 |
+| Python | Files | 447 |
 | Python | Classes | 1047 |
-| Python | Functions | 1133 |
+| Python | Functions | 1136 |
 | UI | Files (TSX/TS) | 264 |
-| Test | Files | 506 |
-| Total | Tests | 6357 |
+| Test | Files | 508 |
+| Total | Tests | 6361 |
 | Help | Topics | 0 |
 | Context | Mappings | 0 |
 | Environment | Variables | 598 |
@@ -38,7 +38,7 @@
 | **Browser Cua Executor.Py** | `browser_cua_executor.py` | — | agents/browser_cua_executor.py — Browser-based CUA Loop (hea |
 | **Cable Sizing** | `cable_sizing_agent.py` | IEC 60364 | AhmedETAP - Cable Sizing Agent ============================= |
 | **Code Guard** | `code_guard_agent.py` | — | Code Guard Agent — AI-Powered Code Quality Review ========== |
-| **Coordination** | `coordination_agent.py` | IEC 60255, IEC60255, IEEE 242 | AhmedETAP - Protection Coordination Agent ================== |
+| **Coordination** | `coordination_agent.py` | IEEE 242, IEC 60255, IEC60255 | AhmedETAP - Protection Coordination Agent ================== |
 | **Cua Base Executor.Py** | `cua_base_executor.py` | — | agents/cua_base_executor.py — Base CUA Executor (Template Me |
 | **Cua Executor.Py** | `cua_executor.py` | — | agents/cua_executor.py — Computer Use Agent Executor (Deskto |
 | **Design** | `design_agent.py` | — | AhmedETAP - Generative Substation & Feeder Design Agent ==== |
@@ -53,7 +53,7 @@
 | **Orchestrator.Py** | `orchestrator.py` | — | AhmedETAP - Multi-Agent Orchestrator ======================= |
 | **Output Schema Guard.Py** | `output_schema_guard.py` | — | agents/output_schema_guard.py — Code-Gated Output Validation |
 | **Predictive** | `predictive_agent.py` | — | AhmedETAP - Predictive Analytics Agent ===================== |
-| **Prompt Loader.Py** | `prompt_loader.py` | IEC 60909, IEEE 1584 | AhmedETAP - Prompt Loader (Safety-Critical Edition) ======== |
+| **Prompt Loader.Py** | `prompt_loader.py` | IEEE 1584, IEC 60909 | AhmedETAP - Prompt Loader (Safety-Critical Edition) ======== |
 | **Registry.Py** | `registry.py` | — | AhmedETAP - Agent Registry & Specialist Agents ============= |
 | **Renewable** | `renewable_agent.py` | IEEE 1547 | AhmedETAP - Renewable Integration Agent ==================== |
 | **Router.Py** | `router.py` | — | AhmedETAP - Power System Goal Router ======================= |
@@ -1442,7 +1442,7 @@ log entries generated
   - `GET /`
   - `GET /stats`
 
-#### 📄 `api/auth.py` _123.9 KB_
+#### 📄 `api/auth.py` _125.8 KB_
 > api/auth.py — Authentication & user-management router.
 
 Exposes the following endpoints under the ``/api/v1/auth`` prefix:
@@ -1452,43 +1452,43 @@ Exposes the following endpoints under the ``/api/v1/auth`` prefix:
 - **Class** `User` (line 532)
 - **Class** `RevokedToken` (line 593)
 - **Class** `Invitation` (line 606)
-- **Class** `RegisterRequest` (line 630)
+- **Class** `RegisterRequest` (line 632)
   - Methods: `validate_password_strength()`
-- **Class** `InviteCreateRequest` (line 660)
-- **Class** `InviteResponse` (line 671)
-- **Class** `InviteCreateResponse` (line 709)
-- **Class** `ProvisionCustomerRequest` (line 716)
+- **Class** `InviteCreateRequest` (line 662)
+- **Class** `InviteResponse` (line 673)
+- **Class** `InviteCreateResponse` (line 713)
+- **Class** `ProvisionCustomerRequest` (line 720)
   - Methods: `validate_password_strength()`
-- **Class** `LoginRequest` (line 737)
-- **Class** `LoginResponse` (line 780)
-- **Class** `TokenResponse` (line 799)
-- **Class** `RefreshRequest` (line 810)
-- **Class** `ChangePasswordRequest` (line 819)
+- **Class** `LoginRequest` (line 741)
+- **Class** `LoginResponse` (line 784)
+- **Class** `TokenResponse` (line 803)
+- **Class** `RefreshRequest` (line 814)
+- **Class** `ChangePasswordRequest` (line 823)
   - Methods: `validate_new_password()`
-- **Class** `ForgotPasswordRequest` (line 834)
-- **Class** `ResetPasswordRequest` (line 842)
+- **Class** `ForgotPasswordRequest` (line 838)
+- **Class** `ResetPasswordRequest` (line 846)
   - Methods: `validate_new_password()`
-- **Class** `UpdateProfileRequest` (line 857)
-- **Class** `UserResponse` (line 884)
-- **Class** `UserListResponse` (line 903)
-- **Class** `UserReviewRequest` (line 914)
-- **Class** `UserRoleChangeRequest` (line 922)
-- **Class** `MfaService` (line 1484)
+- **Class** `UpdateProfileRequest` (line 861)
+- **Class** `UserResponse` (line 888)
+- **Class** `UserListResponse` (line 907)
+- **Class** `UserReviewRequest` (line 918)
+- **Class** `UserRoleChangeRequest` (line 926)
+- **Class** `MfaService` (line 1488)
   - Methods: `issue_challenge()`, `verify_challenge()`, `verify_and_issue_tokens()`
-- **Class** `AuthService` (line 1505)
+- **Class** `AuthService` (line 1509)
   - Methods: `hash_password()`, `verify_password()`, `create_access_token()`, `create_refresh_token()`, `verify_credentials()`
-- **Class** `UserService` (line 1546)
+- **Class** `UserService` (line 1550)
   - Methods: `create()`
 - **def** `validate_email_app_url()` (line 415)
-- **async def** `register()` (line 1701)
-- **async def** `create_invite()` (line 1922)
-- **async def** `list_invites()` (line 2019)
-- **async def** `provision_customer()` (line 2035)
-- **async def** `login()` (line 2287)
-- **async def** `refresh()` (line 2373)
-- **async def** `logout()` (line 2540)
-- **async def** `get_me()` (line 2571)
-- **async def** `update_me()` (line 2609)
+- **async def** `register()` (line 1705)
+- **async def** `create_invite()` (line 1932)
+- **async def** `list_invites()` (line 2029)
+- **async def** `revoke_invite()` (line 2044)
+- **async def** `provision_customer()` (line 2079)
+- **async def** `login()` (line 2331)
+- **async def** `refresh()` (line 2417)
+- **async def** `logout()` (line 2584)
+- **async def** `get_me()` (line 2615)
 
 #### 📄 `api/autodesk_connectors.py` _12.9 KB_
 > Autodesk Connector Health & Test API Router
@@ -5084,6 +5084,14 @@ Owner round 2027-01-01, item 1: the default roles (viewer / engineer / admin) we
 - **def** `seed()` (line 46)
 - **def** `downgrade()` (line 53)
 
+#### 📄 `migrations/versions/031_add_revoked_at_to_invitations.py` _1.3 KB_
+> Add revoked_at to invitations: an administrator can cancel a pending invitation.
+
+Owner, closed beta (2027-01-02), item 3: invitations are created and
+
+- **def** `upgrade()` (line 32)
+- **def** `downgrade()` (line 39)
+
 #### 📄 `migrations/versions/__init__.py` _0.0 KB_
 
 ### 📦 `etap_integration/`
@@ -6475,7 +6483,7 @@ Supports rea
 - `MagicLinks.tsx` → Exports: `MagicLinksPage`
 - `Mfa.tsx` → Exports: `MfaPage`
 - `Projects.tsx` → Exports: `Projects`
-- `RbacAdmin.tsx` → Exports: `RbacAdmin`
+- `RbacAdmin.tsx` → Exports: `InvitationsTab`, `RbacAdmin`
 - `Register.tsx` → Exports: `Register`
 - `Reports.tsx` → Exports: `Reports`
 - `ResetPassword.tsx` → Exports: `ResetPassword`
@@ -6740,10 +6748,10 @@ Supports rea
 
 | Type | Count |
 |:---|---:|
+| ui-component | 334 |
 | python-module | 41 |
 | ui-page | 63 |
 | api-route | 120 |
-| ui-component | 334 |
 | **TOTAL** | **558** |
 
 ---
@@ -6755,10 +6763,10 @@ Supports rea
 | `adms_control` | `scada_model` | — |
 | `agents` | `api`, `coordination`, `copilot`, `core`, `core_model`, `curves`, `digital_twin`, `engine`, `etap_integration`, `etap_user_guide`, `fault_analysis`, `guards`, `integrations`, `load_flow`, `ml`, `relays`, `reporting`, `services` | `api`, `core`, `engine`, `services` |
 | `ai_context_engine` | — | `api` |
-| `api` | `agents`, `ai_context_engine`, `autodesk_connector`, `copilot`, `core`, `core_model`, `engine`, `etap_integration`, `etap_user_guide`, `fault_analysis`, `gis_integration`, `gis_validation_electrical`, `integrations`, `knowledge`, `load_flow`, `ml`, `security`, `services`, `worker` | `agents`, `coordination`, `core`, `engine`, `etap_integration`, `gis_integration`, `integrations`, `knowledge`, `load_flow`, `migrations`, `security`, `services` |
+| `api` | `agents`, `ai_context_engine`, `autodesk_connector`, `core`, `core_model`, `engine`, `etap_integration`, `etap_user_guide`, `fault_analysis`, `gis_integration`, `gis_validation_electrical`, `integrations`, `knowledge`, `load_flow`, `ml`, `security`, `services`, `worker` | `agents`, `coordination`, `core`, `engine`, `etap_integration`, `gis_integration`, `integrations`, `knowledge`, `load_flow`, `migrations`, `security`, `services` |
 | `autodesk_connector` | — | `api`, `copilot` |
 | `coordination` | `api`, `curves`, `engine`, `relays` | `agents`, `digital_twin`, `engine` |
-| `copilot` | `autodesk_connector`, `core`, `digital_twin`, `etap_integration` | `agents`, `api`, `services` |
+| `copilot` | `autodesk_connector`, `core`, `digital_twin`, `etap_integration` | `agents` |
 | `core` | `agents`, `api`, `core_model`, `digital_twin`, `engine`, `etap_integration`, `fault_analysis`, `integrations`, `load_flow`, `scada_model`, `services` | `agents`, `api`, `copilot`, `engine`, `etap_integration`, `services` |
 | `core_model` | `network_solver`, `services` | `agents`, `api`, `core`, `digital_twin`, `engine`, `etap_integration`, `integrations`, `load_flow`, `services` |
 | `curves` | — | `agents`, `coordination`, `relays` |
@@ -6772,7 +6780,7 @@ Supports rea
 | `gis_validation` | `gis_integration`, `gis_validation_real` | `gis_validation_real` |
 | `gis_validation_electrical` | `gis_integration` | `api` |
 | `gis_validation_real` | `gis_integration`, `gis_validation` | `gis_validation` |
-| `guards` | — | `agents`, `security`, `services` |
+| `guards` | — | `agents`, `security` |
 | `integrations` | `api`, `core_model`, `engine`, `etap_integration`, `services` | `agents`, `api`, `core`, `engine`, `reporting`, `services` |
 | `knowledge` | `api` | `api` |
 | `load_flow` | `api`, `core_model`, `engine` | `agents`, `api`, `core`, `digital_twin`, `engine` |
@@ -6783,7 +6791,7 @@ Supports rea
 | `reporting` | `integrations` | `agents` |
 | `scada_model` | `ml` | `adms_control`, `core`, `digital_twin` |
 | `security` | `api`, `guards` | `api`, `etap_integration` |
-| `services` | `agents`, `api`, `copilot`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `guards`, `integrations`, `utils` | `agents`, `api`, `core`, `core_model`, `integrations`, `worker` |
+| `services` | `agents`, `api`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `integrations`, `utils` | `agents`, `api`, `core`, `core_model`, `integrations`, `worker` |
 | `utils` | `engine` | `services` |
 | `visualization` | `relays` | `engine` |
 | `worker` | `etap_integration`, `services` | `api` |
@@ -7017,6 +7025,7 @@ Supports rea
 | `test_integration_factories.py` | 0 | 4 | **10** |
 | `test_integration_metrics.py` | 0 | 3 | **13** |
 | `test_integration_tracing.py` | 0 | 3 | **8** |
+| `test_invitation_revocation.py` | 3 | 0 | **3** |
 | `test_invitation_security_hardening.py` | 4 | 0 | **4** |
 | `test_knowledge.py` | 0 | 1 | **15** |
 | `test_langfuse_full_integration.py` | 0 | 12 | **33** |
@@ -7046,6 +7055,7 @@ Supports rea
 | `test_mfa_lockout_and_replay.py` | 0 | 3 | **12** |
 | `test_migration_022.py` | 3 | 0 | **3** |
 | `test_migration_028.py` | 4 | 0 | **4** |
+| `test_migration_031.py` | 1 | 0 | **1** |
 | `test_migrations_remediation_p1.py` | 7 | 0 | **7** |
 | `test_ml.py` | 0 | 3 | **22** |
 | `test_model_capability_layer.py` | 15 | 0 | **15** |
