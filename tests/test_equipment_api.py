@@ -36,6 +36,7 @@ ADMIN = CurrentUser(
     username="root",
     email="root@example.com",
     role="admin",
+    tenant_id="tenant-equipment-test",  # items belong to the caller's tenant (2027-01-02)
 )
 
 ENGINEER = CurrentUser(
@@ -43,6 +44,7 @@ ENGINEER = CurrentUser(
     username="eng",
     email="eng@example.com",
     role="engineer",
+    tenant_id="tenant-equipment-test",  # items belong to the caller's tenant (2027-01-02)
 )
 
 TEST_DATABASE_URL = "sqlite+aiosqlite:///:memory:"
