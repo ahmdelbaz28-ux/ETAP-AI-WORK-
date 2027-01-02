@@ -445,7 +445,7 @@ def test_the_seed_is_in_the_chain_right_before_the_head():
     from api.database_migrations import get_head_revision
 
     # 031_add_revoked_at_to_invitations (2027-01-02) follows the seed and is the head
-    assert get_head_revision() == "031_add_revoked_at_to_invitations"
+    assert get_head_revision() == "032_add_tenant_to_equipment"
 
 
 def _seed_module():

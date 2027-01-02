@@ -32,7 +32,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
 UTC = timezone.utc  # noqa: UP017
-from typing import Any, Union
+from typing import Any, Optional, Union
 
 # Business-hours window (local time) used by ABAC policies.
 # Module-level so they can be tuned without code changes.
@@ -285,8 +285,91 @@ def resolve_action(method: str, path: str = "") -> str:
     if path_lower.startswith("/api/v1/cad-bim"):
         return "read" if method_upper in ("GET", "HEAD") else "execute"
 
+    # 15. Routes the UI calls that had no rule (owner decision 2027-01-02, item 2). Each rule is
+    # explicit and grants the least action the handler needs; the handlers keep their own
+    # permission and tenant checks. Routes that must stay closed are in EXPLICITLY_BLOCKED_ROUTES.
+    # Equipment library: items are tenant-scoped in api/equipment.py; the category catalog is
+    # platform-wide (read only here; changing it is an administrator action).
+    if path_lower == "/api/v1/equipment" or path_lower.startswith("/api/v1/equipment/"):
+        if path_lower.startswith("/api/v1/equipment/categories"):
+            return "read" if method_upper in ("GET", "HEAD") else "platform_config_manage"
+        if path_lower.startswith("/api/v1/equipment/zip-generators"):
+            return "read" if method_upper in ("GET", "HEAD") else "update"
+        return "read" if method_upper in ("GET", "HEAD") else "update"
+    # System model validation, GNN and RAG queries compute and store nothing of other tenants.
+    if path_lower == "/api/v1/system/validate" or path_lower.startswith("/api/v1/gnn") or path_lower.startswith("/api/v1/rag"):
+        return "read" if method_upper in ("GET", "HEAD") else "execute"
+    # The copilot model cascade is platform configuration: everyone may read it, only an
+    # administrator may change it.
+    if path_lower == "/api/v1/copilot/config" or path_lower.startswith("/api/v1/copilot/config/"):
+        return "read" if method_upper in ("GET", "HEAD") else "platform_config_manage"
+    # Storage metrics, retention and purge act on the caller's tenant folder and need the
+    # storage:manage permission in the handler; the ABAC action is administrator-only.
+    if path_lower == "/api/v1/storage" or path_lower.startswith("/api/v1/storage/"):
+        return "storage_manage"
+    # Desktop connector health has no tenant data; a connection test is an execution.
+    if path_lower.startswith("/api/v1/connectors/autodesk"):
+        return "read" if method_upper in ("GET", "HEAD") else "execute"
+    # Per-session auto-run switch: the handler binds it to (tenant, owner, session).
+    if path_lower == "/api/v1/session/auto-approve":
+        return "read" if method_upper in ("GET", "HEAD") else "execute"
+    # The security audit log API scopes every entry to the caller (api/audit_logs.py).
+    if path_lower.startswith("/api/v1/security/audit-logs"):
+        return "read" if method_upper in ("GET", "HEAD") else "unmapped"
+    # Component library: approved components are a public catalog, pending ones are scoped to
+    # the caller's tenant in api/components.py; contributing, verifying, rejecting and importing
+    # are writes.
+    if path_lower == "/api/v1/components" or path_lower.startswith("/api/v1/components/"):
+        return "read" if method_upper in ("GET", "HEAD") else "update"
+    # Pilot entitlement grants are issued and revoked by administrators only (the handler
+    # requires the admin role too); a grant is the server-side authority a pilot study needs.
+    if path_lower == "/api/v1/pilot-grants" or path_lower.startswith("/api/v1/pilot-grants/"):
+        return "pilot_grant_manage"
+    # CAD SimReady conversion computes and stores nothing of other tenants.
+    if path_lower.startswith("/api/v1/cad-simready"):
+        return "read" if method_upper in ("GET", "HEAD") else "execute"
+
     # Any route not explicitly mapped -> UNMAPPED (Default Deny)
     return "unmapped"
+
+
+#: Routes the UI calls that must stay closed, with the reason. They resolve to "unmapped"
+#: (default deny) like any unknown route; the CI test ``tests/test_abac_ui_routes_classified.py``
+#: accepts them only because they are listed here with a reason.
+EXPLICITLY_BLOCKED_ROUTES: dict[str, str] = {
+    "/api/v1/audit": (
+        "No such API route: the security audit log API is /api/v1/security/audit-logs. The UI "
+        "still calls /api/v1/audit (docs/BACKLOG.md)."
+    ),
+    "/api/v1/guards": (
+        "No such API route: /api/v1/guards/review and /api/v1/guards/info do not exist in the "
+        "API (docs/BACKLOG.md)."
+    ),
+}
+
+#: Public prefixes of the ABAC middleware (security/wiring.py): no ABAC rule applies to them.
+PUBLIC_ROUTE_PREFIXES: tuple[str, ...] = (
+    "/api/v1/auth",
+    "/api/v1/csrf",
+    "/api/v1/info",
+    "/api/v1/version",
+)
+
+
+def classify_route(method: str, path: str) -> tuple[str, Optional[str]]:
+    """Classify a route the UI calls: ``("public", prefix)``, ``("blocked", reason)``,
+    ``("mapped", action)`` or ``("unmapped", None)``. Unknown routes stay unmapped (default deny)."""
+    path_lower = str(path or "").lower().rstrip("/")
+    for blocked, reason in EXPLICITLY_BLOCKED_ROUTES.items():
+        if path_lower == blocked or path_lower.startswith(blocked + "/"):
+            return "blocked", reason
+    for prefix in PUBLIC_ROUTE_PREFIXES:
+        if path_lower == prefix or path_lower.startswith(prefix + "/"):
+            return "public", prefix
+    action = resolve_action(method, path)
+    if action == "unmapped":
+        return "unmapped", None
+    return "mapped", action
 
 
 # ---------------------------------------------------------------------------
