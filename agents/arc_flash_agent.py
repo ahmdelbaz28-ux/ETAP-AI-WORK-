@@ -765,6 +765,9 @@ class ArcFlashAgent(BaseAgent):
                 "voltage_kv": reference["voltage_kv"],
                 "calculation_method": REFERENCE_METHOD,
                 "governing_case": reference["governing_case"],
+                "clearing_time_governing_ms": reference["clearing_time_governing_ms"],
+                "clearing_time_full_ms": reference["clearing_time_full_ms"],
+                "clearing_time_reduced_ms": reference["clearing_time_reduced_ms"],
             }
             results["incident_energy_reduced_current"] = {
                 "incident_energy_cal_cm2": reference["incident_energy_at_reduced_arc_current"],
@@ -774,6 +777,9 @@ class ArcFlashAgent(BaseAgent):
             results["incident_energy_at_full_arc_current"] = reference["incident_energy_at_full_arc_current"]
             results["incident_energy_at_reduced_arc_current"] = reference["incident_energy_at_reduced_arc_current"]
             results["arc_flash_boundary_mm"] = reference["arc_flash_boundary_mm"]
+            results["clearing_time_governing_ms"] = reference["clearing_time_governing_ms"]
+            results["clearing_time_full_ms"] = reference["clearing_time_full_ms"]
+            results["clearing_time_reduced_ms"] = reference["clearing_time_reduced_ms"]
         self.log_execution(f"Arc flash analysis completed in {execution_time:.2f}s (reference path)")
         result = AgentResult(
             agent_name=self.agent_name,

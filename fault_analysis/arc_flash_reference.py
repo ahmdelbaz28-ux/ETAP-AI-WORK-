@@ -245,6 +245,10 @@ def reference_result_dict(
         "enclosure_size_correction_factor": result.enclosure_size_correction_factor,
         "clearing_time_full_ms": clearing_time_full_ms,
         "clearing_time_reduced_ms": clearing_time_reduced_ms,
+        # owner item 3c: the time of the case that governs the incident energy
+        "clearing_time_governing_ms": (
+            clearing_time_full_ms if result.governing_case == "full" else clearing_time_reduced_ms
+        ),
         "arc_duration_sec": clearing_time_full_ms / 1000.0,
         "cases": {"full": result.full.as_dict(), "reduced": result.reduced.as_dict()},
         "safety_warning": REFERENCE_SAFETY_WARNING,

@@ -234,6 +234,10 @@ def _build_chart_payload(canonical: str, data: Any) -> dict[str, Any] | None:
             payload["governing_case"] = data.get("governing_case")
             payload["calculation_engine"] = data.get("calculation_engine")
             payload["method"] = data.get("method")
+            # owner item 3c: the governing case's time and both cases' times travel with the result
+            payload["clearing_time_governing_ms"] = data.get("clearing_time_governing_ms")
+            payload["clearing_time_full_ms"] = data.get("clearing_time_full_ms")
+            payload["clearing_time_reduced_ms"] = data.get("clearing_time_reduced_ms")
         return payload
 
     return None

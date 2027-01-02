@@ -232,6 +232,7 @@ _REFERENCE_AF_COLUMNS = (
     "Governing incident energy (cal/cm²)",
     "Governing case",
     "Arc flash boundary (mm)",
+    "Governing clearing time (ms)",
     "Clearing time, full case (ms)",
     "Clearing time, reduced case (ms)",
     "Method",
@@ -249,6 +250,7 @@ _REFERENCE_AF_KEYS = (
     "incident_energy",
     "governing_case",
     "arc_flash_boundary_mm",
+    "clearing_time_governing_ms",
     "clearing_time_full_ms",
     "clearing_time_reduced_ms",
     "method",
@@ -320,8 +322,37 @@ def _reference_arc_flash_pdf_table(arc_flash_list: list[dict[str, Any]], h2_styl
         )
     )
     note_style = _ParagraphStyle("AfReferenceNote", parent=styles["Normal"], fontSize=8)
+    # owner item 3c: the governing case's clearing time and both cases' times, case by case
+    times_header = ["Equipment", "Governing case", "Governing clearing time (ms)", "Full case (ms)", "Reduced case (ms)"]
+    times_data = [[_Paragraph(h, styles["Normal"]) for h in times_header]]
+    for af in arc_flash_list:
+        times_data.append(
+            [
+                _Paragraph(str(af["equipment"]), styles["Normal"]),
+                _Paragraph(str(af.get("governing_case") or ""), styles["Normal"]),
+                _Paragraph(f"<b>{_num(af.get('clearing_time_governing_ms'), 1)}</b>", styles["Normal"]),
+                _Paragraph(_num(af.get("clearing_time_full_ms"), 1), styles["Normal"]),
+                _Paragraph(_num(af.get("clearing_time_reduced_ms"), 1), styles["Normal"]),
+            ]
+        )
+    times_table = _Table(times_data, colWidths=[120, 70, 70, 60, 70], repeatRows=1)
+    times_table.setStyle(
+        _TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, 0), _colors.HexColor("#1E3A8A")),
+                ("TEXTCOLOR", (0, 0), (-1, 0), _colors.white),
+                ("FONTSIZE", (0, 0), (-1, -1), 6.5),
+                ("GRID", (0, 0), (-1, -1), 0.25, _colors.grey),
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                ("ROWBACKGROUNDS", (0, 1), (-1, -1), [_colors.white, _colors.HexColor("#F1F5F9")]),
+            ]
+        )
+    )
     return [
         table,
+        _Spacer(1, 6),
+        _Paragraph("<b>Clearing times of the two arcing-current cases</b>", note_style),
+        times_table,
         _Spacer(1, 6),
         _Paragraph(
             f"<b>{_REFERENCE_AF_NOTE}.</b> The arc rating of the protective clothing and the label "
@@ -402,6 +433,7 @@ def _reference_arc_flash_rows(results: dict[str, Any], study: Any) -> list[dict[
             "incident_energy": results.get("incident_energy_cal_cm2"),
             "governing_case": results.get("governing_case"),
             "arc_flash_boundary_mm": results.get("arc_flash_boundary_mm"),
+            "clearing_time_governing_ms": results.get("clearing_time_governing_ms"),
             "clearing_time_full_ms": results.get("clearing_time_full_ms"),
             "clearing_time_reduced_ms": results.get("clearing_time_reduced_ms"),
             "method": results.get("method"),
