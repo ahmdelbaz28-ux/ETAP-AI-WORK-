@@ -1,6 +1,6 @@
 # 📘 AhmedETAP — Complete Project Index v2.0.0
 
-> Auto-generated on **2027-01-02T02:37:27.448351+00:00** by indexer v2.0.0.
+> Auto-generated on **2027-01-02T02:56:33.872583+00:00** by indexer v2.0.0.
 > Re-run `python indexer.py` to refresh.
 
 ---
@@ -10,15 +10,15 @@
 | Metric | Count |
 |:---|---:|
 | Python | Packages | 41 |
-| Python | Files | 445 |
-| Python | Classes | 1045 |
-| Python | Functions | 1127 |
+| Python | Files | 446 |
+| Python | Classes | 1047 |
+| Python | Functions | 1133 |
 | UI | Files (TSX/TS) | 264 |
-| Test | Files | 504 |
-| Total | Tests | 6318 |
+| Test | Files | 506 |
+| Total | Tests | 6357 |
 | Help | Topics | 0 |
 | Context | Mappings | 0 |
-| Environment | Variables | 596 |
+| Environment | Variables | 598 |
 | Scripts | | 232 |
 | AI | Agents | 31 |
 | Integrations | | 23 |
@@ -38,7 +38,7 @@
 | **Browser Cua Executor.Py** | `browser_cua_executor.py` | — | agents/browser_cua_executor.py — Browser-based CUA Loop (hea |
 | **Cable Sizing** | `cable_sizing_agent.py` | IEC 60364 | AhmedETAP - Cable Sizing Agent ============================= |
 | **Code Guard** | `code_guard_agent.py` | — | Code Guard Agent — AI-Powered Code Quality Review ========== |
-| **Coordination** | `coordination_agent.py` | IEEE 242, IEC 60255, IEC60255 | AhmedETAP - Protection Coordination Agent ================== |
+| **Coordination** | `coordination_agent.py` | IEC 60255, IEC60255, IEEE 242 | AhmedETAP - Protection Coordination Agent ================== |
 | **Cua Base Executor.Py** | `cua_base_executor.py` | — | agents/cua_base_executor.py — Base CUA Executor (Template Me |
 | **Cua Executor.Py** | `cua_executor.py` | — | agents/cua_executor.py — Computer Use Agent Executor (Deskto |
 | **Design** | `design_agent.py` | — | AhmedETAP - Generative Substation & Feeder Design Agent ==== |
@@ -58,7 +58,7 @@
 | **Renewable** | `renewable_agent.py` | IEEE 1547 | AhmedETAP - Renewable Integration Agent ==================== |
 | **Router.Py** | `router.py` | — | AhmedETAP - Power System Goal Router ======================= |
 | **Scada** | `scada_agent.py` | IEC 61850 | AhmedETAP - SCADA Integration Agent ======================== |
-| **Stability** | `stability_agent.py` | IEEE 1584-2018, IEEE 399 | AhmedETAP - Stability Analysis Agent ======================= |
+| **Stability** | `stability_agent.py` | IEEE 399, IEEE 1584-2018 | AhmedETAP - Stability Analysis Agent ======================= |
 | **Weather** | `weather_agent.py` | — | AhmedETAP - Weather Impact Analysis Agent ================== |
 | **Workflow.Py** | `workflow.py` | — | AhmedETAP - Multi-Agent Workflow Engine ==================== |
 
@@ -122,7 +122,7 @@ Total: **0** mappings
 
 ## 🔐 Environment Variables
 
-Total: **596** variables
+Total: **598** variables
 
 ### General
 
@@ -290,6 +290,8 @@ Total: **596** variables
 - `ETAP_DEV_BASE_URL`
 - `ETAP_DEV_PASSWORD`
 - `ETAP_ENV`
+- `ETAP_GUIDE_CONTEXT_BUDGET`
+- `ETAP_GUIDE_EMBEDDER`
 - `ETAP_GUI_QUICK_MODE`
 - `ETAP_HOST`
 - `ETAP_INDEXER_DIR`
@@ -902,13 +904,13 @@ Substation ground grid design and safety verification per
   - Methods: `calculate_mesh_voltage()`, `calculate_step_voltage()`, `calculate_touch_voltage()`, `design_ground_grid()`, `analyze_soil_resistivity()`, `verify_safety()`, `execute()`, `validate_result()`
 - **def** `evaluate_earth_grid_safety()` (line 33)
 
-#### 📄 `agents/etap_expert_agent.py` _19.0 KB_
+#### 📄 `agents/etap_expert_agent.py` _20.2 KB_
 > agents/etap_expert_agent.py — ETAP Expert Skill Agent
 
 Implements the ETAP Expert skill as a runtime-active agent that:
   1. Loads its knowledge base 
 
-- **Class** `ETAPExpertAgent` (line 350)
+- **Class** `ETAPExpertAgent` (line 377)
   - Methods: `answer()`, `execute()`, `get_agent_info()`
 - **def** `retrieve_kb_passages()` (line 128)
 
@@ -1554,19 +1556,18 @@ Handles CAD/BIM transformation to NVIDIA SimReady 3D OpenUSD presentation assets
   - `GET /presets`
   - `POST /convert`
 
-#### 📄 `api/chat_retrieval.py` _7.8 KB_
+#### 📄 `api/chat_retrieval.py` _6.7 KB_
 > api/chat_retrieval.py — retrieval-grounded chat with REAL citations (H6).
 
 Before the model is called, the platform retrieves reference passages for t
 
-- **Class** `ChatRetrieval` (line 73)
+- **Class** `ChatRetrieval` (line 53)
   - Methods: `status()`
-- **def** `has_arabic()` (line 84)
-- **def** `bridge_query()` (line 88)
-- **def** `retrieve_for_chat()` (line 146)
-- **def** `data_envelope()` (line 172)
+- **def** `has_arabic()` (line 47)
+- **def** `retrieve_for_chat()` (line 114)
+- **def** `data_envelope()` (line 140)
 
-#### 📄 `api/chat_stream.py` _101.0 KB_
+#### 📄 `api/chat_stream.py` _103.5 KB_
 > api/chat_stream.py — Server-side LLM chat streaming (P4b & S1 BYOK).
 
 ``POST /api/v1/chat/stream`` accepts ``{session_id, messages[],
@@ -1583,10 +1584,10 @@ provider?, model
 - **def** `record_llm_spend()` (line 625)
 - **def** `sanitize_error_text()` (line 642)
 - **def** `classify_finish_reason()` (line 1172)
-- **async def** `get_current_workflow_run()` (line 2150)
-- **async def** `chat_stream_endpoint()` (line 2184)
+- **async def** `get_current_workflow_run()` (line 2198)
+- **async def** `chat_stream_endpoint()` (line 2232)
 
-#### 📄 `api/chat_trust.py` _92.4 KB_
+#### 📄 `api/chat_trust.py` _97.0 KB_
 > api/chat_trust.py — trust boundary for the conversational (LLM) chat path.
 
 C5 / H2 / M2 (AI-layer remediation, review base 152625d):
@@ -1598,6 +1599,8 @@ C5 / H2 / M2 (AI-layer remediation, review base 152625d):
 - **Class** `NumericHoldbackFilter` (line 823)
   - Methods: `feed()`, `flush()`
 - **Class** `_ReferenceCacheEntry` (line 1511)
+- **Class** `MenuPathHoldbackFilter` (line 1971)
+  - Methods: `feed()`, `flush()`
 - **def** `chat_system_prompt()` (line 73)
 - **def** `prompt_provenance()` (line 79)
 - **def** `tool_result_envelope()` (line 134)
@@ -1607,7 +1610,7 @@ C5 / H2 / M2 (AI-layer remediation, review base 152625d):
 - **def** `verify_numbers()` (line 1827)
 - **def** `apply_release()` (line 1909)
 - **def** `summarize_verification()` (line 1926)
-- **async def** `execute_chat_tool()` (line 1952)
+- **def** `normalize_menu_path()` (line 1965)
 
 #### 📄 `api/client_ip.py` _6.2 KB_
 > api/client_ip.py — Canonical trusted-proxy-aware client IP resolution.
@@ -6092,6 +6095,14 @@ This engi
 
 #### 📄 `etap_user_guide/__init__.py` _0.1 KB_
 
+#### 📄 `etap_user_guide/audit_guide_corpus.py` _7.5 KB_
+> etap_user_guide/audit_guide_corpus.py — prove that the chunked guide corpus lost no page.
+
+Owner round 4 (guide brain): the guide has 7,632 pages and 
+
+- **def** `audit_corpus()` (line 39)
+- **def** `main()` (line 134)
+
 #### 📄 `etap_user_guide/build_guide_corpus.py` _15.9 KB_
 > etap_user_guide/build_guide_corpus.py — build the deployed ETAP User Guide corpus.
 
@@ -6109,7 +6120,7 @@ Takes the official ``ETAP USER GUIDE.PDF`` and produces the sharde
 - **def** `build()` (line 288)
 - **def** `main()` (line 371)
 
-#### 📄 `etap_user_guide/etap_guide_rag.py` _21.7 KB_
+#### 📄 `etap_user_guide/etap_guide_rag.py` _32.5 KB_
 > ETAP User Guide RAG Engine
 ===========================
 Specialized RAG (Retrieval-Augmented Generation) engine for ETAP User Guide.
@@ -6117,9 +6128,14 @@ Specialized RAG (Retrieval-Augmented Generation) engine for ETAP User Guide.
 This engine:
 1. L
 
-- **Class** `ETAPGuideRAG` (line 71)
-  - Methods: `search()`, `lookup_chapter_reference()`, `get_etap_procedure()`, `validate_etap_operation()`, `get_mandatory_instructions()`, `query()`
-- **def** `main()` (line 515)
+- **Class** `DenseIndex` (line 195)
+  - Methods: `slug()`, `build()`, `encode_query()`, `scores()`
+- **Class** `ETAPGuideRAG` (line 267)
+  - Methods: `search()`, `retrieval_mode()`, `lookup_chapter_reference()`, `get_etap_procedure()`, `validate_etap_operation()`, `get_mandatory_instructions()`, `query()`
+- **def** `normalize_arabic()` (line 163)
+- **def** `has_arabic()` (line 168)
+- **def** `bridge_query()` (line 172)
+- **def** `main()` (line 759)
 
 #### 📄 `etap_user_guide/extract_guide.py` _12.6 KB_
 > ETAP User Guide PDF Text Extractor
@@ -6724,10 +6740,10 @@ Supports rea
 
 | Type | Count |
 |:---|---:|
+| python-module | 41 |
+| ui-page | 63 |
 | api-route | 120 |
 | ui-component | 334 |
-| ui-page | 63 |
-| python-module | 41 |
 | **TOTAL** | **558** |
 
 ---
@@ -6739,7 +6755,7 @@ Supports rea
 | `adms_control` | `scada_model` | — |
 | `agents` | `api`, `coordination`, `copilot`, `core`, `core_model`, `curves`, `digital_twin`, `engine`, `etap_integration`, `etap_user_guide`, `fault_analysis`, `guards`, `integrations`, `load_flow`, `ml`, `relays`, `reporting`, `services` | `api`, `core`, `engine`, `services` |
 | `ai_context_engine` | — | `api` |
-| `api` | `agents`, `ai_context_engine`, `autodesk_connector`, `copilot`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `gis_integration`, `gis_validation_electrical`, `integrations`, `knowledge`, `load_flow`, `ml`, `security`, `services`, `worker` | `agents`, `coordination`, `core`, `engine`, `etap_integration`, `gis_integration`, `integrations`, `knowledge`, `load_flow`, `migrations`, `security`, `services` |
+| `api` | `agents`, `ai_context_engine`, `autodesk_connector`, `copilot`, `core`, `core_model`, `engine`, `etap_integration`, `etap_user_guide`, `fault_analysis`, `gis_integration`, `gis_validation_electrical`, `integrations`, `knowledge`, `load_flow`, `ml`, `security`, `services`, `worker` | `agents`, `coordination`, `core`, `engine`, `etap_integration`, `gis_integration`, `integrations`, `knowledge`, `load_flow`, `migrations`, `security`, `services` |
 | `autodesk_connector` | — | `api`, `copilot` |
 | `coordination` | `api`, `curves`, `engine`, `relays` | `agents`, `digital_twin`, `engine` |
 | `copilot` | `autodesk_connector`, `core`, `digital_twin`, `etap_integration` | `agents`, `api`, `services` |
@@ -6749,7 +6765,7 @@ Supports rea
 | `digital_twin` | `coordination`, `core_model`, `engine`, `fault_analysis`, `gis_integration`, `gis_model`, `load_flow`, `relays`, `scada_model` | `agents`, `copilot`, `core` |
 | `engine` | `agents`, `api`, `coordination`, `core`, `core_model`, `etap_integration`, `fault_analysis`, `integrations`, `load_flow`, `network_solver`, `relays`, `visualization` | `agents`, `api`, `coordination`, `core`, `digital_twin`, `etap_integration`, `integrations`, `load_flow`, `services`, `utils` |
 | `etap_integration` | `api`, `core`, `core_model`, `engine`, `security` | `agents`, `api`, `copilot`, `core`, `engine`, `integrations`, `services`, `worker` |
-| `etap_user_guide` | — | `agents` |
+| `etap_user_guide` | — | `agents`, `api` |
 | `fault_analysis` | — | `agents`, `api`, `core`, `digital_twin`, `engine`, `services` |
 | `gis_integration` | `api` | `api`, `digital_twin`, `gis_validation`, `gis_validation_electrical`, `gis_validation_real` |
 | `gis_model` | — | `digital_twin` |
@@ -6978,6 +6994,7 @@ Supports rea
 | `test_gis_validation.py` | 0 | 6 | **30** |
 | `test_github_branch_protection_blocker.py` | 4 | 0 | **4** |
 | `test_guards.py` | 50 | 0 | **50** |
+| `test_guide_brain_retrieval.py` | 22 | 0 | **22** |
 | `test_guide_corpus_v2.py` | 29 | 0 | **29** |
 | `test_guide_wiring_22.py` | 4 | 0 | **4** |
 | `test_harmonic_analysis_acceptance.py` | 6 | 0 | **6** |
@@ -7024,6 +7041,7 @@ Supports rea
 | `test_manual_rls_reference_not_in_chain.py` | 3 | 0 | **3** |
 | `test_mcp_config.py` | 1 | 0 | **1** |
 | `test_memory_service.py` | 0 | 5 | **27** |
+| `test_menu_path_guard.py` | 17 | 0 | **17** |
 | `test_mfa.py` | 1 | 0 | **1** |
 | `test_mfa_lockout_and_replay.py` | 0 | 3 | **12** |
 | `test_migration_022.py` | 3 | 0 | **3** |
