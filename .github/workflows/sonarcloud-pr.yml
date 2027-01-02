@@ -285,6 +285,8 @@ jobs:
             tests/test_arc_flash_reference_provenance.py \
             tests/test_arc_flash_reference_path.py \
             tests/test_arc_flash_reference_consumers.py \
+            tests/test_arc_flash_reference_chat_inputs.py \
+            tests/test_arc_flash_etap_package.py \
             tests/test_arc_flash_skill_reference.py \
             tests/test_arc_flash_ieee1584_binding.py \
             tests/scenarios/test_generative_design_scenario.py \
