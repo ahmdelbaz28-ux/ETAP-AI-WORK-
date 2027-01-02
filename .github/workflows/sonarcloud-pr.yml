@@ -269,14 +269,14 @@ jobs:
             tests/test_mandatory_engineering_inputs.py \
             tests/test_a05_engineering_assertions_metric.py \
             tests/test_auth_api.py \
+            tests/test_invitation_revocation.py \
+            tests/test_migration_031.py \
             tests/test_remediation_coverage_gaps.py \
             tests/test_chat_trust_boundary.py \
             tests/test_ai_layer_units.py \
             tests/test_chat_trust_units.py \
             tests/test_chat_trust_review3.py \
             tests/test_chat_trust_user_phrasing.py \
-            tests/test_invitation_revocation.py \
-            tests/test_migration_031.py \
             tests/test_state_leak_regressions.py \
             tests/scenarios/test_generative_design_scenario.py \
             tests/test_arc_flash_simplified_block.py \
