@@ -46,17 +46,17 @@ def reference_closed(monkeypatch: pytest.MonkeyPatch):
 
 
 #: Annex D.2 through the skill's parameter names.
-D2 = dict(
-    bolted_fault_current_ka=45.0,
-    voltage_v=480.0,
-    arcing_time_s=0.0613,
-    working_distance_mm=609.6,
-    conductor_gap_mm=32.0,
-    electrode_config="VCB",
-    enclosure_width_mm=610.0,
-    enclosure_height_mm=610.0,
-    enclosure_depth_mm=254.0,
-)
+D2 = {
+    "bolted_fault_current_ka": 45.0,
+    "voltage_v": 480.0,
+    "arcing_time_s": 0.0613,
+    "working_distance_mm": 609.6,
+    "conductor_gap_mm": 32.0,
+    "electrode_config": "VCB",
+    "enclosure_width_mm": 610.0,
+    "enclosure_height_mm": 610.0,
+    "enclosure_depth_mm": 254.0,
+}
 
 
 def test_open_the_example_returns_the_reference_without_a_ppe_category(reference_open):
