@@ -4,7 +4,10 @@ scripts/post_deploy_smoke.py — End-to-End Post-Deployment Verification Pipelin
 
 Validates the full operational lifecycle against a live deployed platform:
 1. Fetch CSRF token: GET /api/v1/csrf/token
-2. Register temporary smoke test user: POST /api/v1/auth/register
+2. Obtain the smoke account: POST /api/v1/auth/register
+   — PUBLIC mode: a fresh public signup (the read-only ``viewer`` role, asserted below)
+   — INVITE_ONLY mode: the public signup is refused (403) — that refusal is the closed-beta
+   proof — and the permanent smoke account (SMOKE_USERNAME / SMOKE_PASSWORD) is used
 3. Authenticate and obtain JWT: POST /api/v1/auth/login
 4. ABAC fail-closed proof: viewer POST /api/v1/projects MUST be denied (403)
    — public registration grants the read-only ``viewer`` role since v2.2.2
@@ -119,9 +122,10 @@ def run_smoke_pipeline(
     _log(f"PASS: CSRF token acquired ({csrf_token[:8]}...)")
 
     # -------------------------------------------------------------------------
-    # Step 3: POST /api/v1/auth/register
+    # Step 3: the smoke account — a fresh public signup, or the permanent account
+    # when registration is invite-only (the refused public signup is the proof)
     # -------------------------------------------------------------------------
-    _log("Step 3/6: Registering temporary smoke test user...")
+    _log("Step 3/6: Obtaining the smoke account...")
     uid = uuid.uuid4().hex[:8]
     username = f"smoke_user_{uid}"
     email = f"smoke_{uid}@example.com"
@@ -147,10 +151,21 @@ def run_smoke_pipeline(
         headers=auth_headers,
         data=reg_payload,
     )
-    if status not in (200, 201):
+    if status in (200, 201):
+        _log(f"PASS: Smoke user registered publicly (user_id={reg_body.get('id')}) — PUBLIC mode")
+    elif status == 403 and "invit" in json.dumps(reg_body).lower():
+        _log("PASS: public registration refused (INVITE_ONLY) — using the permanent smoke account")
+        username = (os.getenv("SMOKE_USERNAME") or "").strip()
+        password = os.getenv("SMOKE_PASSWORD") or ""
+        if not username or not password:
+            _log(
+                "FAILED: registration is invite-only but SMOKE_USERNAME / SMOKE_PASSWORD are not "
+                "configured for the smoke gate"
+            )
+            return False
+    else:
         _log(f"FAILED: /api/v1/auth/register returned status {status}, body={reg_body}")
         return False
-    _log(f"PASS: Smoke user registered successfully (user_id={reg_body.get('id')})")
 
     # -------------------------------------------------------------------------
     # Step 4: POST /api/v1/auth/login
