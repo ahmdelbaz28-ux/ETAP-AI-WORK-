@@ -1,6 +1,6 @@
 # 📘 AhmedETAP — Complete Project Index v2.0.0
 
-> Auto-generated on **2027-01-02T02:03:37.095633+00:00** by indexer v2.0.0.
+> Auto-generated on **2027-01-02T02:37:27.448351+00:00** by indexer v2.0.0.
 > Re-run `python indexer.py` to refresh.
 
 ---
@@ -14,8 +14,8 @@
 | Python | Classes | 1045 |
 | Python | Functions | 1127 |
 | UI | Files (TSX/TS) | 264 |
-| Test | Files | 502 |
-| Total | Tests | 6310 |
+| Test | Files | 504 |
+| Total | Tests | 6318 |
 | Help | Topics | 0 |
 | Context | Mappings | 0 |
 | Environment | Variables | 596 |
@@ -38,7 +38,7 @@
 | **Browser Cua Executor.Py** | `browser_cua_executor.py` | — | agents/browser_cua_executor.py — Browser-based CUA Loop (hea |
 | **Cable Sizing** | `cable_sizing_agent.py` | IEC 60364 | AhmedETAP - Cable Sizing Agent ============================= |
 | **Code Guard** | `code_guard_agent.py` | — | Code Guard Agent — AI-Powered Code Quality Review ========== |
-| **Coordination** | `coordination_agent.py` | IEC60255, IEEE 242, IEC 60255 | AhmedETAP - Protection Coordination Agent ================== |
+| **Coordination** | `coordination_agent.py` | IEEE 242, IEC 60255, IEC60255 | AhmedETAP - Protection Coordination Agent ================== |
 | **Cua Base Executor.Py** | `cua_base_executor.py` | — | agents/cua_base_executor.py — Base CUA Executor (Template Me |
 | **Cua Executor.Py** | `cua_executor.py` | — | agents/cua_executor.py — Computer Use Agent Executor (Deskto |
 | **Design** | `design_agent.py` | — | AhmedETAP - Generative Substation & Feeder Design Agent ==== |
@@ -53,7 +53,7 @@
 | **Orchestrator.Py** | `orchestrator.py` | — | AhmedETAP - Multi-Agent Orchestrator ======================= |
 | **Output Schema Guard.Py** | `output_schema_guard.py` | — | agents/output_schema_guard.py — Code-Gated Output Validation |
 | **Predictive** | `predictive_agent.py` | — | AhmedETAP - Predictive Analytics Agent ===================== |
-| **Prompt Loader.Py** | `prompt_loader.py` | IEEE 1584, IEC 60909 | AhmedETAP - Prompt Loader (Safety-Critical Edition) ======== |
+| **Prompt Loader.Py** | `prompt_loader.py` | IEC 60909, IEEE 1584 | AhmedETAP - Prompt Loader (Safety-Critical Edition) ======== |
 | **Registry.Py** | `registry.py` | — | AhmedETAP - Agent Registry & Specialist Agents ============= |
 | **Renewable** | `renewable_agent.py` | IEEE 1547 | AhmedETAP - Renewable Integration Agent ==================== |
 | **Router.Py** | `router.py` | — | AhmedETAP - Power System Goal Router ======================= |
@@ -1403,19 +1403,19 @@ breakers, motors, lines, relays
 - **async def** `update_asset()` (line 309)
 - **async def** `delete_asset()` (line 358)
 
-#### 📄 `api/audio_routes.py` _13.6 KB_
+#### 📄 `api/audio_routes.py` _14.7 KB_
 > api/audio_routes.py — Bilingual Voice & Audio Processing Router for AhmedETAP
 ========================================================================
 
-- **Class** `SanitizeRequest` (line 78)
-- **Class** `SanitizeResponse` (line 84)
-- **Class** `TranscribeStatusResponse` (line 159)
-- **Class** `TranscribeResponse` (line 168)
-- **def** `sanitize_transcribed_text()` (line 54)
-- **async def** `sanitize_audio_transcript()` (line 101)
-- **def** `is_audio_transcribe_enabled()` (line 184)
-- **async def** `audio_transcribe_status()` (line 305)
-- **async def** `transcribe_audio()` (line 325)
+- **Class** `SanitizeRequest` (line 96)
+- **Class** `SanitizeResponse` (line 102)
+- **Class** `TranscribeStatusResponse` (line 177)
+- **Class** `TranscribeResponse` (line 186)
+- **def** `sanitize_transcribed_text()` (line 71)
+- **async def** `sanitize_audio_transcript()` (line 119)
+- **def** `is_audio_transcribe_enabled()` (line 202)
+- **async def** `audio_transcribe_status()` (line 323)
+- **async def** `transcribe_audio()` (line 343)
 
 #### 📄 `api/audit_logs.py` _26.1 KB_
 > api/audit_logs.py — Security Audit Log API endpoint.
@@ -1566,7 +1566,7 @@ Before the model is called, the platform retrieves reference passages for t
 - **def** `retrieve_for_chat()` (line 146)
 - **def** `data_envelope()` (line 172)
 
-#### 📄 `api/chat_stream.py` _100.5 KB_
+#### 📄 `api/chat_stream.py` _101.0 KB_
 > api/chat_stream.py — Server-side LLM chat streaming (P4b & S1 BYOK).
 
 ``POST /api/v1/chat/stream`` accepts ``{session_id, messages[],
@@ -1583,8 +1583,8 @@ provider?, model
 - **def** `record_llm_spend()` (line 625)
 - **def** `sanitize_error_text()` (line 642)
 - **def** `classify_finish_reason()` (line 1172)
-- **async def** `get_current_workflow_run()` (line 2143)
-- **async def** `chat_stream_endpoint()` (line 2177)
+- **async def** `get_current_workflow_run()` (line 2150)
+- **async def** `chat_stream_endpoint()` (line 2184)
 
 #### 📄 `api/chat_trust.py` _92.4 KB_
 > api/chat_trust.py — trust boundary for the conversational (LLM) chat path.
@@ -3452,7 +3452,7 @@ load flow solving
   - Methods: `build_sparse_ybus()`, `sparse_newton_raphson()`, `compare_memory()`, `benchmark()`
 - **def** `create_ieee_test_system()` (line 1018)
 
-#### 📄 `engine/unified_chat_core.py` _33.2 KB_
+#### 📄 `engine/unified_chat_core.py` _33.3 KB_
 > engine/unified_chat_core.py — Gate N3: Unified Chat Core & DAG Orchestration.
 
 Provides:
@@ -3463,21 +3463,21 @@ Provides:
 - **Class** `DAGStep` (line 57)
 - **Class** `CompositeWorkflowDAG` (line 66)
   - Methods: `topological_order()`, `prepare_execution_plan()`
-- **Class** `ChatStudyIntent` (line 263)
-- **Class** `DisambiguationRequest` (line 471)
-- **Class** `AgentRunRecord` (line 720)
+- **Class** `ChatStudyIntent` (line 262)
+- **Class** `DisambiguationRequest` (line 470)
+- **Class** `AgentRunRecord` (line 719)
   - Methods: `to_dict()`
-- **Class** `AgentRunStore` (line 758)
+- **Class** `AgentRunStore` (line 757)
   - Methods: `save_run()`, `get_latest_run()`, `create_pending_approval_for_step()`
 - **async def** `dispatch_chat_to_orchestrator()` (line 124)
-- **def** `is_explanatory_utterance()` (line 380)
-- **def** `rank_chat_study_intents()` (line 426)
-- **def** `parse_chat_study_intent()` (line 465)
-- **def** `extract_project_id_from_prompt()` (line 482)
-- **def** `extract_generative_design_params()` (line 495)
-- **def** `format_generative_design_response()` (line 575)
-- **def** `validate_study_inputs_zero_guessing()` (line 636)
-- **def** `next_revision_label()` (line 711)
+- **def** `is_explanatory_utterance()` (line 379)
+- **def** `rank_chat_study_intents()` (line 425)
+- **def** `parse_chat_study_intent()` (line 464)
+- **def** `extract_project_id_from_prompt()` (line 481)
+- **def** `extract_generative_design_params()` (line 494)
+- **def** `format_generative_design_response()` (line 574)
+- **def** `validate_study_inputs_zero_guessing()` (line 635)
+- **def** `next_revision_label()` (line 710)
 
 #### 📄 `engine/benchmarks/ieee_cases.py` _119.9 KB_
 > engine/benchmarks/ieee_cases.py — IEEE Standard Benchmark Power Systems.
@@ -6724,10 +6724,10 @@ Supports rea
 
 | Type | Count |
 |:---|---:|
-| python-module | 41 |
 | api-route | 120 |
 | ui-component | 334 |
 | ui-page | 63 |
+| python-module | 41 |
 | **TOTAL** | **558** |
 
 ---
@@ -6884,6 +6884,7 @@ Supports rea
 | `test_chat_retrieval_h6.py` | 5 | 0 | **5** |
 | `test_chat_stream.py` | 21 | 0 | **21** |
 | `test_chat_stream_custom_endpoint.py` | 12 | 0 | **12** |
+| `test_chat_study_dispatch.py` | 5 | 0 | **5** |
 | `test_chat_trust_boundary.py` | 39 | 0 | **39** |
 | `test_chat_trust_bypasses.py` | 11 | 0 | **11** |
 | `test_chat_trust_review3.py` | 8 | 0 | **8** |
@@ -7213,6 +7214,7 @@ Supports rea
 | `test_vg03_audio_transcribe.py` | 6 | 0 | **6** |
 | `test_vision_base.py` | 0 | 5 | **15** |
 | `test_visualization.py` | 0 | 5 | **23** |
+| `test_voice_sanitizer_arabic.py` | 3 | 0 | **3** |
 | `test_warm_start.py` | 4 | 0 | **4** |
 | `test_websocket.py` | 0 | 1 | **3** |
 | `test_websocket_security.py` | 0 | 4 | **17** |
