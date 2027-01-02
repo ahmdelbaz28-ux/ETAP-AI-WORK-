@@ -62,6 +62,24 @@ export function authHeaders(extra: Record<string, string> = {}): Record<string, 
 }
 
 /**
+ * Attach the CSRF token to a state-changing request. The API refuses a POST, PUT, PATCH or
+ * DELETE without a valid X-CSRF-Token header (403 "CSRF token missing or invalid"); a safe
+ * method or a header the caller already set is left untouched.
+ */
+export async function withCsrfToken(
+  headers: Record<string, string>,
+  method?: string,
+): Promise<Record<string, string>> {
+  const verb = (method ?? "GET").toUpperCase();
+  if (verb === "GET" || verb === "HEAD" || headers["X-CSRF-Token"]) return headers;
+  // api.ts imports authHeaders from this module: the token helper is loaded lazily to keep
+  // the module graph free of a static cycle.
+  const { ensureCsrfToken } = await import("./api");
+  const csrf = await ensureCsrfToken();
+  return csrf ? { ...headers, "X-CSRF-Token": csrf } : headers;
+}
+
+/**
  * Merge caller-supplied headers (in any of the three RequestInit
  * shapes — Headers, tuple array, or plain object) into a flat
  * Record<string, string>. Used internally by `adminFetch`; exported
@@ -107,7 +125,7 @@ export async function adminFetch<T>(
     "Content-Type": "application/json",
     ...authHeaders(),
   };
-  const mergedHeaders = mergeHeaders(init?.headers, baseHeaders);
+  const mergedHeaders = await withCsrfToken(mergeHeaders(init?.headers, baseHeaders), init?.method);
 
   let res: Response;
   try {
@@ -201,19 +219,19 @@ export interface ReviewUserPayload {
 
 export async function fetchPendingUsers(page = 1, pageSize = 20): Promise<PendingUsersResponse> {
   return adminFetch<PendingUsersResponse>(
-    `/api/v1/auth/admin/users/pending?page=${page}&page_size=${pageSize}`
+    `/api/v1/auth/admin/users/pending?page=${page}&page_size=${pageSize}`,
   );
 }
 
 export async function reviewUserRegistration(
   userId: string,
-  payload: ReviewUserPayload
+  payload: ReviewUserPayload,
 ): Promise<{ message: string; user_id: string; account_status: string; role: string }> {
   return adminFetch<{ message: string; user_id: string; account_status: string; role: string }>(
     `/api/v1/auth/admin/users/${userId}/review`,
     {
       method: "PATCH",
       body: JSON.stringify(payload),
-    }
+    },
   );
 }
