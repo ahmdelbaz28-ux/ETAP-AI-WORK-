@@ -8,6 +8,8 @@ any keyword, so the wrong call was invisible. These tests use the real signature
 
 from __future__ import annotations
 
+import json
+from typing import Any
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -21,8 +23,8 @@ from engine.unified_chat_core import (
 SYSTEM = {"buses": [{"id": "B1", "nominal_kv": 13.8}], "lines": []}
 
 
-def _ctx() -> UniversalSessionContext:
-    return UniversalSessionContext(session_id="sess-d", tenant_id="t-d", user_id="u-d", project_id="proj-d", active_revision="Rev-1")
+def _ctx(role: str | None = "engineer") -> UniversalSessionContext:
+    return UniversalSessionContext(session_id="sess-d", tenant_id="t-d", user_id="u-d", user_role=role, project_id="proj-d", active_revision="Rev-1")
 
 
 @pytest.mark.asyncio
@@ -31,14 +33,15 @@ async def test_a_chat_study_is_dispatched_with_the_orchestrators_real_signature(
 
     async def fake_execute(self, *args, **kwargs):
         calls.update(kwargs)
-        return {"status": "completed", "converged": True}
+        return _canonical()
 
     with patch("agents.orchestrator.ChiefEngineeringOrchestrator.execute_study", autospec=True, side_effect=fake_execute) as mocked:
         res = await dispatch_chat_to_orchestrator(prompt="Run load flow", context=_ctx(), study_type="load_flow", system_data=SYSTEM)
-    assert res["orchestrated"] is True and res["result"]["converged"] is True
+    assert res["orchestrated"] is True and res["result"]["data"]["converged"] is True
     # the session's tenant and user travel as the arguments the orchestrator declares
     assert calls["tenant_id"] == "t-d" and calls["user_id"] == "u-d"
     assert calls["study_type"] == "load_flow" and calls["system_data"] == SYSTEM
+    assert calls["user_role"] == "engineer"  # the session's role travels to the execution policy
     assert "context" not in calls
     assert mocked.await_count == 1
 
@@ -72,12 +75,15 @@ def test_the_stream_reports_a_failing_dispatch_instead_of_cutting():
                 "project_id": "proj-d",
                 "active_revision": "Rev-0",
                 "messages": [{"role": "user", "content": "Please run load flow on this grid"}],
-                "system_data": {"buses": [{"id": "B1", "nominal_kv": 13.8}]},
+                # a grid no other test in this module studies: a cached result of an earlier
+                # run would complete the step without dispatching
+                "system_data": {"buses": [{"id": "B1-fail", "nominal_kv": 13.8}]},
             },
         )
     assert resp.status_code == 200
     body = resp.text
     assert "INTERNAL_ERROR" in body and "RuntimeError" in body
+    assert '"cache_hit"' not in body
     assert '"active_revision": "Rev-1"' not in body  # a failed dispatch never advances the revision
     assert "Traceback" not in body
     events = [line[7:].strip() for line in body.splitlines() if line.startswith("event: ")]
@@ -111,3 +117,106 @@ def test_a_how_to_question_is_never_a_run_command(question: str):
 )
 def test_a_run_command_still_runs(command: str):
     assert parse_chat_study_intent(command) is not None
+
+
+# ── the result the orchestrator really returns (production 2027-01-02 04:07Z) ──────────
+# After the signature fix the stream cut again with ``TypeError: Object of type
+# CanonicalExecutionResult is not JSON serializable``: the pydantic result went into an SSE
+# frame as it was. The fakes below return that real type, never a hand-made dict.
+
+TWO_BUS_SYSTEM = {
+    "base_mva": 100.0,
+    "buses": [
+        {"bus_id": 1, "name": "Bus-1", "base_kv": 115.0, "bus_type": "slack"},
+        {"bus_id": 2, "name": "Bus-2", "base_kv": 115.0, "bus_type": "pq", "load_power_real": 0.1},
+    ],
+    "lines": [{"line_id": 1, "from_bus_id": 1, "to_bus_id": 2, "r1": 0.01, "x1": 0.05, "bshunt1": 0.0}],
+}
+
+
+def _canonical(status: str = "completed", data: dict[str, Any] | None = None, errors: list[str] | None = None):
+    from services.execution_request import CanonicalExecutionResult
+
+    return CanonicalExecutionResult(
+        execution_id="exec-1",
+        request_id="req-1",
+        capability_id="load_flow",
+        tenant_id="t-d",
+        user_id="u-d",
+        status=status,
+        success=status == "completed",
+        data=data if data is not None else {"converged": True, "bus_voltages": [{"bus": "B1", "voltage_pu": 1.0}]},
+        errors=errors or [],
+    )
+
+
+@pytest.mark.asyncio
+async def test_the_canonical_result_is_returned_as_plain_json():
+    with patch("agents.orchestrator.ChiefEngineeringOrchestrator.execute_study", autospec=True, return_value=_canonical()):
+        res = await dispatch_chat_to_orchestrator(prompt="Run load flow", context=_ctx(), study_type="load_flow", system_data=SYSTEM)
+    assert res["orchestrated"] is True
+    assert isinstance(res["result"], dict) and res["result"]["status"] == "completed"
+    assert res["result"]["data"]["converged"] is True
+    json.dumps(res)  # the SSE frames and the study cache serialise this payload
+
+
+@pytest.mark.asyncio
+async def test_a_study_that_did_not_complete_is_reported_blocked_with_its_reason():
+    failed = _canonical(status="failed", data={}, errors=["LOAD_FLOW_DIVERGED: Newton-Raphson did not converge"])
+    with patch("agents.orchestrator.ChiefEngineeringOrchestrator.execute_study", autospec=True, return_value=failed):
+        res = await dispatch_chat_to_orchestrator(prompt="Run load flow", context=_ctx(), study_type="load_flow", system_data=SYSTEM)
+    assert res["orchestrated"] is False
+    assert res["reason"].startswith("LOAD_FLOW_DIVERGED")
+    assert res["result"]["status"] == "failed"
+    json.dumps(res)
+
+
+@pytest.mark.asyncio
+async def test_a_real_load_flow_from_the_chat_is_plain_json():
+    """No mock: the real orchestrator runs the two-bus system for an engineer and the payload
+    is serialisable. Before the fix the role never reached the execution policy and every
+    study requested from the chat was denied ("Missing trusted user role")."""
+    res = await dispatch_chat_to_orchestrator(prompt="Run load flow", context=_ctx("engineer"), study_type="load_flow", system_data=TWO_BUS_SYSTEM)
+    assert res["orchestrated"] is True, res.get("reason")
+    text = json.dumps(res)
+    assert '"status": "completed"' in text
+    assert res["result"]["data"]
+
+
+@pytest.mark.asyncio
+async def test_a_session_without_a_role_is_denied_by_the_policy_and_reported_not_raised():
+    res = await dispatch_chat_to_orchestrator(prompt="Run load flow", context=_ctx(None), study_type="load_flow", system_data=TWO_BUS_SYSTEM)
+    assert res["orchestrated"] is False
+    assert "AUTHORIZATION_DENIED" in res["reason"]
+    json.dumps(res)
+
+
+def test_the_stream_carries_the_study_result_as_data_and_reaches_done():
+    """The chat workflow stream with the real result type: the step frame carries the result
+    as JSON data and the stream ends with its done event (before the fix the frame raised)."""
+    from tests.test_gate_n3_unified_chat import _build_chat_stream_test_client
+
+    client = _build_chat_stream_test_client()
+    with patch(
+        "agents.orchestrator.ChiefEngineeringOrchestrator.execute_study",
+        new=AsyncMock(return_value=_canonical()),
+    ):
+        resp = client.post(
+            "/api/v1/chat/stream",
+            json={
+                "session_id": "sess-d-result",
+                "project_id": "proj-d",
+                "active_revision": "Rev-0",
+                "messages": [{"role": "user", "content": "Please run load flow on this grid"}],
+                "system_data": {"buses": [{"id": "B1", "nominal_kv": 13.8}]},
+            },
+        )
+    assert resp.status_code == 200
+    body = resp.text
+    assert "Traceback" not in body and "not JSON serializable" not in body
+    frames = [line[len("data: ") :].strip() for line in body.splitlines() if line.startswith("data: ")]
+    steps = [json.loads(f) for f in frames if f.startswith("{") and '"workflow_step"' in f]
+    completed = [s for s in steps if s.get("status") == "COMPLETED"]
+    assert completed and completed[0]["result"]["data"]["converged"] is True
+    assert '"active_revision": "Rev-1"' in body
+    assert [line for line in body.splitlines() if line.startswith("event: ")][-1] == "event: done"
