@@ -21,8 +21,6 @@ from typing import Any
 
 from engine.arc_flash_policy import (
     ARC_FLASH_SIMPLIFIED_BLOCKED_MESSAGE,
-    is_arc_flash,
-    is_simplified_arc_flash_payload,
 )
 
 logger = logging.getLogger("api.pe_stamp")
@@ -127,10 +125,25 @@ def _assert_authoritative(study_data: Any) -> None:
     _assert_no_simplified_arc_flash(study_data, where="the study payload")
 
 
+def _contains_reference_arc_flash(study_data: Any) -> bool:
+    """True when the payload to stamp holds an arc flash result of the reference path."""
+    from fault_analysis.arc_flash_reference import is_reference_arc_flash_result
+
+    items = study_data if isinstance(study_data, (list, tuple)) else [study_data]
+    for item in items:
+        if is_reference_arc_flash_result(item):
+            return True
+        if isinstance(item, dict) and is_reference_arc_flash_result(item.get("results")):
+            return True
+    return False
+
+
 def _assert_no_simplified_arc_flash(item: Any, *, where: str) -> None:
     """Review item 2: results of the simplified arc flash model can never be certified or stamped."""
+    from engine.arc_flash_policy import arc_flash_results_withheld
+
     study_type = item.get("study_type") if isinstance(item, dict) else getattr(item, "study_type", None)
-    if is_arc_flash(study_type) or is_simplified_arc_flash_payload(item):
+    if arc_flash_results_withheld(study_type, item):
         raise ValueError(f"CANNOT_CERTIFY_ARC_FLASH ({where}): {ARC_FLASH_SIMPLIFIED_BLOCKED_MESSAGE}")
 
 
@@ -203,6 +216,18 @@ class PEStamp:
         sig_payload = f"{engineer_name}|{license_id}|{raw_hash}|{date_str}"
         signature_sha256 = _hmac_signature(sig_payload)
 
+        # Owner round 4: an arc flash result of the IEEE 1584-2018 reference path is stamped for
+        # what it is — the incident energy method, no PPE category; the general statement keeps
+        # its meaning for the other studies of the payload.
+        from fault_analysis.arc_flash_reference import REFERENCE_METHOD
+
+        statement = DEFAULT_STANDARDS_STATEMENT
+        if _contains_reference_arc_flash(study_data):
+            statement = (
+                f"{DEFAULT_STANDARDS_STATEMENT} Arc flash: {REFERENCE_METHOD}; incident energy and "
+                "arc flash boundary only, no PPE category is assigned."
+            )
+
         return PEStampRecord(
             engineer_name=engineer_name,
             license_id=license_id,
@@ -210,7 +235,7 @@ class PEStamp:
             role=role,
             certified_date=date_str,
             signature_sha256=signature_sha256,
-            standards_statement=DEFAULT_STANDARDS_STATEMENT,
+            standards_statement=statement,
             raw_hash=raw_hash,
         )
 

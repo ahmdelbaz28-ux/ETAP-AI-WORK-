@@ -372,6 +372,17 @@ class StudyEngine:
                 "Silent default parameter injection (0.48kV/20kA/0.1s/457.2mm/gap) is prohibited per life safety rules (fail-closed)."
             )
 
+        from fault_analysis.arc_flash_reference import (
+            calculate_reference_arc_flash,
+            reference_mode_enabled,
+        )
+
+        if reference_mode_enabled():
+            # Owner round 4: the IEEE 1584-2018 reference path — the electrode configuration
+            # and the enclosure are required as given (no VCB / box fallback below), every
+            # input is validated by the strict binding layer and no PPE category is derived.
+            return calculate_reference_arc_flash(parameters), []
+
         voltage_kv = float(parameters.get("voltage_kv", parameters.get("base_kv")))
         fault_current_ka = float(parameters.get("fault_current_ka", parameters.get("bolted_fault_current_ka")))
         clearing_time_s = float(parameters.get("clearing_time_s", parameters.get("arc_duration_sec")))

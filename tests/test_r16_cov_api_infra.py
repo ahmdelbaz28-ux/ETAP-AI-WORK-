@@ -1628,7 +1628,9 @@ class TestAuthInfra:
 class _FakeCap:
     """Stand-in for engine.capability_registry Capability entries."""
 
-    def __init__(self, *, agent_key="agent-x", lifecycle_status="production", feature_flag=None):
+    def __init__(self, *, agent_key="agent-x", lifecycle_status="production", feature_flag=None, capability_id="cap-x"):
+        # a real entry always carries its id; the lifecycle of the arc flash study is derived from it
+        self.capability_id = capability_id
         self.agent_key = agent_key
         self.lifecycle_status = lifecycle_status
         self.feature_flag = feature_flag
@@ -1690,6 +1692,40 @@ class TestSharedHandlers:
         assert disabled["GhostStudy"]["reason"] == "CAPABILITY_NOT_FOUND"
         assert disabled["CableTest"]["reason"] == "CAPABILITY_DISABLED"
         assert disabled["PilotStudy"]["reason"] == "PILOT_FEATURE_FLAG_DISABLED"
+
+    def test_build_study_types_catalog_arc_flash_lifecycle_follows_the_reference_path(self, monkeypatch):
+        """The catalog, the execution policy and the orchestrator read one lifecycle function:
+        the arc flash capability is DISABLED while the reference path is closed and PILOT
+        (pilot flag required) while it is open."""
+        import api.feature_flags as ff
+        import api.shared_handlers as sh
+        import engine.capability_registry as cap_reg_mod
+        from fault_analysis.arc_flash_reference import ARC_FLASH_REFERENCE_FLAG as ARC_FLAG
+        from tests.test_arc_flash_reference_path import FLAG_ENV as ARC_FLAG_ENV
+        from tests.test_arc_flash_reference_path import RECORD_ENV as ARC_RECORD_ENV
+        from tests.test_arc_flash_reference_path import _record
+
+        monkeypatch.setattr(sh, "STUDY_TYPES", ["ArcFlash"])
+        monkeypatch.setattr(
+            cap_reg_mod,
+            "get_capability_registry",
+            lambda: _FakeRegistry(
+                {"arcflash": _FakeCap(capability_id="arc_flash", lifecycle_status="disabled", feature_flag="arc_flash_pilot")}
+            ),
+            raising=False,
+        )
+        # only the reference flag is answered from the variable; the pilot flag stays closed
+        monkeypatch.setattr(ff, "is_strict_feature_enabled", lambda name, **_k: name == ARC_FLAG)
+        monkeypatch.delenv(ARC_FLAG_ENV, raising=False)
+        monkeypatch.delenv(ARC_RECORD_ENV, raising=False)
+        closed = {d["study_type"]: d for d in sh.build_study_types_catalog()["disabled_studies"]}
+        assert closed["ArcFlash"]["reason"] == "CAPABILITY_DISABLED"
+
+        monkeypatch.setenv(ARC_FLAG_ENV, "1")
+        monkeypatch.setenv(ARC_RECORD_ENV, json.dumps(_record()))
+        opened = {d["study_type"]: d for d in sh.build_study_types_catalog()["disabled_studies"]}
+        assert opened["ArcFlash"]["status"] == "pilot"
+        assert opened["ArcFlash"]["reason"] == "PILOT_FEATURE_FLAG_DISABLED"
 
     @staticmethod
     def _canon(status="rejected", success=False, errors=None, data=None, provenance=None):

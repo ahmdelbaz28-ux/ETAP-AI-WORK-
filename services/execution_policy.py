@@ -79,6 +79,9 @@ def evaluate_canonical_execution_policy(
         if hasattr(cap.lifecycle_status, "value")
         else str(cap.lifecycle_status)
     ).lower().strip()
+    from engine.arc_flash_policy import arc_flash_lifecycle_status
+
+    status_str = arc_flash_lifecycle_status(cap.capability_id, status_str)
 
     # 1. Enforce DISABLED Lifecycle (Always fails closed, even if feature flag is active)
     if status_str == "disabled":

@@ -218,6 +218,119 @@ def _normalize_arc_flash_entries(results: dict[str, Any]) -> list[dict[str, Any]
     return entries
 
 
+#: Columns of the arc flash sheet for reference results — no PPE category column (incident energy method).
+_REFERENCE_AF_COLUMNS = (
+    "Equipment / Location",
+    "Voltage (kV)",
+    "Bolted fault current (kA)",
+    "Gap (mm)",
+    "Working distance (mm)",
+    "Electrode configuration",
+    "Enclosure",
+    "Incident energy, full current case (cal/cm²)",
+    "Incident energy, reduced current case (cal/cm²)",
+    "Governing incident energy (cal/cm²)",
+    "Governing case",
+    "Arc flash boundary (mm)",
+    "Clearing time, full case (ms)",
+    "Clearing time, reduced case (ms)",
+    "Method",
+)
+_REFERENCE_AF_KEYS = (
+    "equipment",
+    "voltage_kv",
+    "bolted_fault_current_ka",
+    "arc_gap_mm",
+    "working_distance_mm",
+    "electrode_config",
+    "enclosure",
+    "incident_energy_full",
+    "incident_energy_reduced",
+    "incident_energy",
+    "governing_case",
+    "arc_flash_boundary_mm",
+    "clearing_time_full_ms",
+    "clearing_time_reduced_ms",
+    "method",
+)
+_REFERENCE_AF_NOTE = (
+    "IEEE 1584-2018 incident energy method (reference arcflash@2a4bd82); both arcing-current cases "
+    "calculated, the higher incident energy governs; no PPE category is assigned"
+)
+
+
+def _arc_flash_report_note(arc_flash_list: list[dict[str, Any]]) -> str:
+    """What the report says about arc flash: the incident energy method, or the quarantine."""
+    return _REFERENCE_AF_NOTE if arc_flash_list else ARC_FLASH_WITHHELD_SHORT
+
+
+def _reference_arc_flash_pdf_table(arc_flash_list: list[dict[str, Any]], h2_style: Any, styles: Any) -> list[Any]:
+    """PDF table of reference arc flash results — incident energy and boundary, no PPE category."""
+    from reportlab.lib import colors as _colors
+    from reportlab.lib.styles import ParagraphStyle as _ParagraphStyle
+    from reportlab.platypus import Paragraph as _Paragraph
+    from reportlab.platypus import Spacer as _Spacer
+    from reportlab.platypus import Table as _Table
+    from reportlab.platypus import TableStyle as _TableStyle
+
+    def _num(value: Any, digits: int) -> str:
+        return f"{value:.{digits}f}" if isinstance(value, (int, float)) else "—"
+
+    header = [
+        "Equipment",
+        "V\n(kV)",
+        "I<sub>bf</sub>\n(kA)",
+        "Gap\n(mm)",
+        "Working\ndistance (mm)",
+        "Electrode / enclosure",
+        "IE full case\n(cal/cm²)",
+        "IE reduced case\n(cal/cm²)",
+        "Governing IE\n(cal/cm²)",
+        "AFB\n(mm)",
+        "Governing\ncase",
+    ]
+    data = [[_Paragraph(h, styles["Normal"]) for h in header]]
+    for af in arc_flash_list:
+        data.append(
+            [
+                _Paragraph(str(af["equipment"]), styles["Normal"]),
+                _num(af["voltage_kv"], 3),
+                _num(af["bolted_fault_current_ka"], 3),
+                _num(af["arc_gap_mm"], 1),
+                _num(af["working_distance_mm"], 1),
+                _Paragraph(f"{af['electrode_config']} / {af['enclosure']}", styles["Normal"]),
+                _num(af["incident_energy_full"], 3),
+                _num(af["incident_energy_reduced"], 3),
+                f"<b>{_num(af['incident_energy'], 3)}</b>",
+                _num(af["arc_flash_boundary_mm"], 0),
+                str(af["governing_case"] or ""),
+            ]
+        )
+    table = _Table(data, colWidths=[70, 36, 34, 32, 44, 88, 48, 48, 44, 34, 40], repeatRows=1)
+    table.setStyle(
+        _TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, 0), _colors.HexColor("#1E3A8A")),
+                ("TEXTCOLOR", (0, 0), (-1, 0), _colors.white),
+                ("FONTSIZE", (0, 0), (-1, -1), 6.5),
+                ("GRID", (0, 0), (-1, -1), 0.25, _colors.grey),
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                ("ROWBACKGROUNDS", (0, 1), (-1, -1), [_colors.white, _colors.HexColor("#F1F5F9")]),
+            ]
+        )
+    )
+    note_style = _ParagraphStyle("AfReferenceNote", parent=styles["Normal"], fontSize=8)
+    return [
+        table,
+        _Spacer(1, 6),
+        _Paragraph(
+            f"<b>{_REFERENCE_AF_NOTE}.</b> The arc rating of the protective clothing and the label "
+            "are decided by a protection engineer; verify every input against the as-built network.",
+            note_style,
+        ),
+    ]
+
+
 def _aggregate_study_tables(
     studies: Sequence[Any],
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
@@ -244,9 +357,59 @@ def _aggregate_study_tables(
             fault_list.extend(_normalize_faults(faults_raw))
 
         # Review item 2: simplified arc flash rows are never aggregated into a report.
-        # (arc_flash studies are removed before this point; the collector stays empty on purpose.)
+        # (simplified arc_flash studies are removed before this point.) Owner round 4: a result
+        # of the IEEE 1584-2018 reference path is reported — incident energy and boundary, both
+        # cases, the governing case; no PPE category.
+        arc_flash_list.extend(_reference_arc_flash_rows(results, s))
 
     return bus_list, fault_list, arc_flash_list
+
+
+def _reference_arc_flash_rows(results: dict[str, Any], study: Any) -> list[dict[str, Any]]:
+    """Rows of a reference arc flash result for the report tables (empty for anything else)."""
+    from fault_analysis.arc_flash_reference import is_reference_arc_flash_result
+
+    if not is_reference_arc_flash_result(results):
+        return []
+    cases = results.get("cases") if isinstance(results.get("cases"), dict) else {}
+    full = cases.get("full") if isinstance(cases.get("full"), dict) else {}
+    reduced = cases.get("reduced") if isinstance(cases.get("reduced"), dict) else {}
+    enclosure = results.get("enclosure_type")
+    if enclosure is None:
+        enclosure_text = "open air"
+    else:
+        dims = " × ".join(
+            f"{results.get(key):g}" if isinstance(results.get(key), (int, float)) else "?"
+            for key in ("enclosure_width_mm", "enclosure_height_mm", "enclosure_depth_mm")
+        )
+        enclosure_text = f"{enclosure} ({dims} mm)" if "?" not in dims else str(enclosure)
+    return [
+        {
+            "equipment": str(
+                _extract_study_attr(study, "equipment", None)
+                or _extract_study_attr(study, "name", None)
+                or results.get("equipment")
+                or "Evaluated equipment"
+            ),
+            "voltage_kv": results.get("voltage_kv"),
+            "bolted_fault_current_ka": results.get("bolted_fault_current_ka"),
+            "arc_gap_mm": results.get("arc_gap_mm"),
+            "working_distance_mm": results.get("working_distance_mm"),
+            "electrode_config": results.get("electrode_configuration"),
+            "enclosure": enclosure_text,
+            "incident_energy_full": results.get("incident_energy_at_full_arc_current"),
+            "incident_energy_reduced": results.get("incident_energy_at_reduced_arc_current"),
+            "incident_energy": results.get("incident_energy_cal_cm2"),
+            "governing_case": results.get("governing_case"),
+            "arc_flash_boundary_mm": results.get("arc_flash_boundary_mm"),
+            "clearing_time_full_ms": results.get("clearing_time_full_ms"),
+            "clearing_time_reduced_ms": results.get("clearing_time_reduced_ms"),
+            "method": results.get("method"),
+            "full": full,
+            "reduced": reduced,
+            "ppe_category": None,  # incident energy method: no category is assigned
+        }
+    ]
 
 
 def generate_pdf_export(
@@ -324,10 +487,12 @@ def generate_pdf_export(
             textColor=colors.HexColor("#4A5568"),
         )
         elements.append(Paragraph("AhmedETAP — Official Engineering Study Report", title_style))
+        bus_list, fault_list, arc_flash_list = _aggregate_study_tables(studies)
+        arc_flash_note = _arc_flash_report_note(arc_flash_list)
         elements.append(
             Paragraph(
                 f"Project: <b>{safe_project_title}</b> | Standard: IEEE 3002.2 / IEC 60909 "
-                f"(IEEE 1584 arc flash: {ARC_FLASH_WITHHELD_SHORT})",
+                f"(IEEE 1584 arc flash: {arc_flash_note})",
                 sub_style,
             )
         )
@@ -453,7 +618,6 @@ def generate_pdf_export(
                 [str(study_type).replace("_", " ").title(), str(status).upper(), created_str, summary_desc]
             )
 
-        bus_list, fault_list, arc_flash_list = _aggregate_study_tables(studies)
 
         overview_table = Table(overview_data, colWidths=[130, 90, 110, 190])
         overview_table.setStyle(
@@ -572,14 +736,17 @@ def generate_pdf_export(
         # 6. Arc Flash Hazard Assessment — WITHHELD (review item 2). The simplified educational model is
         #    quarantined until the certified IEEE 1584-2018 model is implemented: no incident energy,
         #    boundary or PPE category is printed; the report states the block explicitly instead.
-        elements.append(Paragraph("4. Arc Flash Hazard Assessment (IEEE 1584-2018 / NFPA 70E)", h2_style))
+        elements.append(Paragraph("4. Arc Flash Hazard Assessment (IEEE 1584-2018)", h2_style))
         af_warn_style = ParagraphStyle(
             "AfDisclaimer",
             parent=styles["Normal"],
             fontSize=8.5,
             textColor=colors.HexColor("#991B1B"),
         )
-        elements.append(Paragraph(f"<b>{ARC_FLASH_WITHHELD_PDF}</b>", af_warn_style))
+        if arc_flash_list:
+            elements.extend(_reference_arc_flash_pdf_table(arc_flash_list, h2_style, styles))
+        else:
+            elements.append(Paragraph(f"<b>{ARC_FLASH_WITHHELD_PDF}</b>", af_warn_style))
         elements.append(Spacer(1, 16))
 
         # Methodology & Verification Attestation Section
@@ -588,7 +755,11 @@ def generate_pdf_export(
             ["Domain / Standard", "Solver / Criteria", "Provenance &amp; Audit Guarantee"],
             ["Load Flow (IEEE 3002.2)", "Full AC Newton-Raphson", "All bus voltages verified against ANSI C84.1 Range A/B limits"],
             ["Short Circuit (IEC 60909-0)", "Voltage factor c_max / c_min", "Symmetrical initial Ik'' &amp; peak ip computed from sequence networks"],
-            ["Arc Flash (IEEE 1584-2018)", f"WITHHELD — {ARC_FLASH_WITHHELD_SHORT}", "Simplified educational model quarantined; certified model not yet implemented"],
+            (
+                ["Arc Flash (IEEE 1584-2018)", "Incident energy method — reference arcflash@2a4bd82", "Both arcing-current cases calculated, the higher incident energy governs; no PPE category is assigned"]
+                if arc_flash_list
+                else ["Arc Flash (IEEE 1584-2018)", f"WITHHELD — {ARC_FLASH_WITHHELD_SHORT}", "Simplified educational model quarantined; certified model not yet implemented"]
+            ),
             ["Export Integrity (P9)", "SHA-256 PE Seal", "Generated directly from durable StudyResult / ResultStore records"],
         ]
         method_table = Table(method_rows, colWidths=[140, 140, 240])
@@ -686,14 +857,21 @@ def generate_excel_export(
         )
         cert_label = "PASS — All calculations verified" if all_converged else "PARTIAL — Some studies incomplete"
 
+        bus_list, fault_list, arc_flash_list = _aggregate_study_tables(studies)
         stamp_rows = [
             ("Professional Engineer Seal:", f"{_eng_name} (License: {_lic_id})"),
-            ("Regulatory Standard:", f"IEEE Std 3002.2-2018 / IEC 60909 (IEEE 1584 arc flash: {ARC_FLASH_WITHHELD_SHORT})"),
+            ("Regulatory Standard:", f"IEEE Std 3002.2-2018 / IEC 60909 (IEEE 1584 arc flash: {_arc_flash_report_note(arc_flash_list)})"),
             ("Digital Signature Hash (SHA-256):", pe_stamp_record.signature_sha256),
             ("Result Verification Checksum:", res_hash),
             ("Compliance Certification:", cert_label),
-            # Review item 2: the workbook states the arc flash quarantine explicitly (no sheet, no values).
-            ("Arc Flash Assessment (IEEE 1584):", ARC_FLASH_WITHHELD_PDF),
+            # Review item 2: the workbook states the arc flash quarantine explicitly (no sheet, no values);
+            # owner round 4: with reference results it states the incident energy method instead.
+            (
+                "Arc Flash Assessment (IEEE 1584):",
+                _arc_flash_report_note(arc_flash_list)
+                if arc_flash_list
+                else ARC_FLASH_WITHHELD_PDF,
+            ),
         ]
 
         for i, (label, val) in enumerate(stamp_rows, 4):
@@ -730,7 +908,6 @@ def generate_excel_export(
         ws_exec.column_dimensions["C"].width = 25
         ws_exec.column_dimensions["D"].width = 45
 
-        bus_list, fault_list, arc_flash_list = _aggregate_study_tables(studies)
 
         # Sheet 2: Load Flow Results (aggregated across all studies)
         if bus_list:
@@ -789,17 +966,11 @@ def generate_excel_export(
             for col in range(1, 6):
                 ws_sc.column_dimensions[chr(64 + col)].width = 20
 
-        # Sheet 4: Arc Flash Results — never created while the simplified model is quarantined
-        # (arc_flash_list is always empty: review item 2).
+        # Sheet 4: Arc Flash Results — created only for results of the IEEE 1584-2018 reference
+        # path (owner round 4); the simplified model never produces rows (review item 2).
         if arc_flash_list:
             ws_af = wb.create_sheet(title="Arc Flash (IEEE 1584)")
-            af_headers = [
-                "Equipment / Location",
-                "Voltage (kV)",
-                "Incident Energy (cal/cm²)",
-                "Arc Flash Boundary (mm)",
-                "Required PPE Category",
-            ]
+            af_headers = _REFERENCE_AF_COLUMNS
             af_fill = PatternFill(start_color="BE123C", end_color="BE123C", fill_type="solid")
             for col, h in enumerate(af_headers, 1):
                 cell = ws_af.cell(row=1, column=col, value=h)
@@ -809,13 +980,12 @@ def generate_excel_export(
                 cell.border = thin_border
 
             for row_idx, af in enumerate(arc_flash_list, 2):
-                ws_af.cell(row=row_idx, column=1, value=af["equipment"]).border = thin_border
-                ws_af.cell(row=row_idx, column=2, value=af["voltage_kv"] if af["voltage_kv"] is not None else "N/A").border = thin_border
-                ws_af.cell(row=row_idx, column=3, value=af["incident_energy"] if af["incident_energy"] is not None else "N/A").border = thin_border
-                ws_af.cell(row=row_idx, column=4, value=af["arc_flash_boundary_mm"] if af["arc_flash_boundary_mm"] is not None else "N/A").border = thin_border
-                ws_af.cell(row=row_idx, column=5, value=af["ppe_category"]).border = thin_border
+                for col, key in enumerate(_REFERENCE_AF_KEYS, 1):
+                    value = af.get(key)
+                    cell = ws_af.cell(row=row_idx, column=col, value="N/A" if value is None else value)
+                    cell.border = thin_border
 
-            for col in range(1, 6):
+            for col in range(1, len(_REFERENCE_AF_COLUMNS) + 1):
                 ws_af.column_dimensions[chr(64 + col)].width = 24
 
         buffer = io.BytesIO()

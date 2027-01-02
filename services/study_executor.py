@@ -219,13 +219,22 @@ def _build_chart_payload(canonical: str, data: Any) -> dict[str, Any] | None:
         ppe = data.get("ppe_category") or data.get("hazard_category")
         if ie is None and afb is None and wd is None:
             return None
-        return {
+        payload = {
             "kind": "arc_flash",
             "incident_energy_cal_cm2": float(ie) if isinstance(ie, (int, float)) else None,
             "arc_flash_boundary_mm": float(afb) if isinstance(afb, (int, float)) else None,
             "working_distance_mm": float(wd) if isinstance(wd, (int, float)) else None,
             "ppe_category": str(ppe) if ppe is not None else None,
         }
+        from fault_analysis.arc_flash_reference import is_reference_arc_flash_result
+
+        if is_reference_arc_flash_result(data):
+            # Owner round 4: a reference result carries no PPE category; it names its method
+            payload["ppe_category"] = None
+            payload["governing_case"] = data.get("governing_case")
+            payload["calculation_engine"] = data.get("calculation_engine")
+            payload["method"] = data.get("method")
+        return payload
 
     return None
 
@@ -1223,6 +1232,15 @@ class StudyExecutor:
             merged["buses"] = per_bus_results
             return merged
         if registration.handler == "run_arc_flash":
+            from fault_analysis.arc_flash_reference import reference_mode_enabled
+
+            if reference_mode_enabled() and parameters.get("voltage_kv") is None and parameters.get("base_kv") is None:
+                # Owner round 4: the voltage at the faulted equipment is an input of the IEEE
+                # 1584-2018 model; it is not inferred from the first bus of the system model.
+                raise ValueError(
+                    "voltage_kv is required for the arc flash calculation (the voltage at the "
+                    "faulted equipment); no value is inferred from the system model"
+                )
             voltage_kv = parameters.get("voltage_kv")
             if voltage_kv is None and system and hasattr(system, "buses") and system.buses:
                 first_bus = (
@@ -1235,6 +1253,13 @@ class StudyExecutor:
             from fault_analysis.arc_flash_engine import validate_and_extract_arc_flash_params
 
             af_kwargs = validate_and_extract_arc_flash_params(parameters, voltage_kv)
+            if reference_mode_enabled():
+                # Owner round 4: the strict binding layer takes the parameters as given — the
+                # extraction above only reports what is missing; the reduced-case clearing time
+                # and the device curve must reach the reference calculation unchanged.
+                from fault_analysis.arc_flash_reference import calculate_reference_arc_flash
+
+                return calculate_reference_arc_flash({**parameters, "voltage_kv": af_kwargs["voltage_kv"]})
             return method(**af_kwargs)
         if registration.handler == "run_protection_coordination":
             missing_pc = []

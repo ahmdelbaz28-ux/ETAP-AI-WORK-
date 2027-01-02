@@ -423,6 +423,9 @@ class ArcFlashRefreshHandler(PropagationHandler):
                 ybus_pos, ybus_neg, ybus_zero, base_mva=ctx.dt_state.system.base_mva
             )
 
+            from fault_analysis.arc_flash_reference import reference_mode_enabled
+
+            reference_mode = reference_mode_enabled()
             af_engine = ArcFlashEngine()
             bus_ids = sorted(ctx.dt_state.system.buses.keys())
             bus_index = {bid: idx for idx, bid in enumerate(ctx.dt_state.system.buses.keys())}
@@ -450,6 +453,24 @@ class ArcFlashRefreshHandler(PropagationHandler):
 
                 arc_duration = 0.2  # 200 ms typical clearing time
                 working_distance_mm = 610.0  # 24 inches
+
+                if reference_mode:
+                    # Owner round 4: IEEE 1584-2018 needs, per bus, the gap, the electrode
+                    # configuration, the enclosure dimensions and a clearing time — the network
+                    # model carries none of them. No number is produced here (neither the
+                    # simplified model nor Ralph Lee); the bus is reported as not computed.
+                    results[str(bus_id)] = {
+                        "incident_energy_cal_cm2": None,
+                        "arc_flash_boundary_mm": None,
+                        "method": None,
+                        "status": "NOT_COMPUTED",
+                        "reason": (
+                            "IEEE 1584-2018 inputs missing for this bus: arc_gap_mm, "
+                            "electrode_config, enclosure_type and dimensions, clearing time"
+                        ),
+                        "fault_current_ka": round(fault_ka, 4),
+                    }
+                    continue
 
                 if use_ieee:
                     try:
@@ -504,19 +525,24 @@ class ArcFlashRefreshHandler(PropagationHandler):
                         lee_err,
                     )
 
-            ctx.record_step(
-                "arc_flash_refresh",
-                True,
-                {
+            if results:
+                step_payload: dict[str, Any] = {
                     "bus_count": len(results),
                     "buses_skipped": len(bus_ids) - len(results),
                 }
-                if results
-                else {
+                if reference_mode:
+                    step_payload["arc_flash_results"] = "NOT_COMPUTED"
+                    step_payload["reason"] = (
+                        "IEEE 1584-2018 inputs are missing for every bus (arc_gap_mm, "
+                        "electrode_config, enclosure_type and dimensions, clearing time); "
+                        "no incident energy is estimated"
+                    )
+            else:
+                step_payload = {
                     "status": "skipped",
                     "reason": "No buses with valid fault current",
-                },
-            )
+                }
+            ctx.record_step("arc_flash_refresh", True, step_payload)
             if ctx.event_bus is not None:
                 from .event_bus import ArcFlashRefreshed
 

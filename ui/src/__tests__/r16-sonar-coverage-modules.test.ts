@@ -261,6 +261,28 @@ describe("r16-sonar: payload arc-flash summary extraction (U-03)", () => {
       working_distance_mm: 455,
       arc_flash_boundary_mm: 950,
       ppe_category: "CAT 2",
+      calculation_engine: null,
+      governing_case: null,
+    });
+  });
+
+  it("carries the calculation engine and the governing case of a reference result (no PPE)", () => {
+    const summary = extractArcFlashSummary({
+      chart_payload: {
+        kind: "arc_flash",
+        incident_energy_cal_cm2: 2.9,
+        arc_flash_boundary_mm: 1606,
+        working_distance_mm: 914.4,
+        calculation_engine: "arcflash@2a4bd82",
+        governing_case: "full",
+      },
+    });
+    expect(summary).toMatchObject({
+      incident_energy_cal_cm2: 2.9,
+      arc_flash_boundary_mm: 1606,
+      ppe_category: null,
+      calculation_engine: "arcflash@2a4bd82",
+      governing_case: "full",
     });
   });
 
@@ -274,6 +296,8 @@ describe("r16-sonar: payload arc-flash summary extraction (U-03)", () => {
       working_distance_mm: null,
       arc_flash_boundary_mm: 1200,
       ppe_category: "CAT 3",
+      calculation_engine: null,
+      governing_case: null,
     });
 
     // A label with no numeric metrics yields no card at all (never fabricates).
