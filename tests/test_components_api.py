@@ -322,7 +322,12 @@ def test_anonymous_requests_rejected_when_auth_enabled(
     res_mapped = client.get("/api/v1/agents/info", headers=jwt_headers)
     assert res_mapped.status_code == 200
 
-    res_unmapped = client.get("/api/v1/components", headers=jwt_headers)
+    # Owner decision 2027-01-02 (item 2): the component library routes the UI calls are mapped
+    # explicitly (GET = read), so a valid engineer JWT reaches the handler.
+    res_components = client.get("/api/v1/components", headers=jwt_headers)
+    assert res_components.status_code == 200
+    # Default deny itself is unchanged: a route without a rule is still refused.
+    res_unmapped = client.get("/api/v1/does-not-exist", headers=jwt_headers)
     assert res_unmapped.status_code == 403
     assert res_unmapped.json().get("error_code") == "UNMAPPED_ROUTE_ACCESS_DENIED"
 
