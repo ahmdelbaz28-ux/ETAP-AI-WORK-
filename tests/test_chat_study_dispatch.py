@@ -220,3 +220,55 @@ def test_the_stream_carries_the_study_result_as_data_and_reaches_done():
     assert completed and completed[0]["result"]["data"]["converged"] is True
     assert '"active_revision": "Rev-1"' in body
     assert [line for line in body.splitlines() if line.startswith("event: ")][-1] == "event: done"
+
+
+# ── owner item 7 (2027-01-02): the study completed from the chat belongs to the project ──
+
+
+def test_a_completed_chat_study_is_persisted_for_the_project():
+    """Before: a study run from the chat was never written as a project study, so the
+    project's report and exports answered NO_STUDY_RESULTS (production journey 2027-01-02)."""
+    from tests.test_gate_n3_unified_chat import _build_chat_stream_test_client
+
+    calls: list[dict[str, Any]] = []
+
+    async def record(**kwargs):
+        calls.append(kwargs)
+        return {"persisted": True}
+
+    client = _build_chat_stream_test_client()
+    with (
+        patch(
+            "agents.orchestrator.ChiefEngineeringOrchestrator.execute_study",
+            new=AsyncMock(return_value=_canonical()),
+        ),
+        patch("api.services.study_result_persistence.persist_canonical_study_result", new=record),
+    ):
+        resp = client.post(
+            "/api/v1/chat/stream",
+            json={
+                "session_id": "sess-d-persist",
+                "project_id": "proj-d",
+                "active_revision": "Rev-0",
+                "messages": [{"role": "user", "content": "Please run load flow on this grid"}],
+                "system_data": {"buses": [{"id": "B1", "nominal_kv": 13.8}]},
+            },
+        )
+    assert resp.status_code == 200
+    assert '"status": "COMPLETED"' in resp.text
+    assert len(calls) == 1, calls
+    assert calls[0]["project_id"] == "proj-d"
+    assert calls[0]["study_type"] == "load_flow"
+    assert calls[0]["data"]["converged"] is True
+    assert calls[0]["status_label"] == "completed"
+    assert calls[0]["user"] is not None  # the persistence authorises against the signed-in user
+
+
+def test_the_short_circuit_intent_recognises_the_owner_phrasing():
+    """Production journey 2027-01-02: «شغّل دراسة القصر على هذا المشروع» reached the model
+    instead of the deterministic study route (it answered from the guide, or halted at the
+    approval gate); the lexicon had «تيار القصر» and «احسب القصر» but not «دراسة القصر»."""
+    intent = parse_chat_study_intent("شغّل دراسة القصر على هذا المشروع وأعطني النتائج")
+    assert intent is not None and intent.study_type == "short_circuit"
+    assert parse_chat_study_intent("ما هي دراسة القصر؟") is None  # a question stays a question
+    assert parse_chat_study_intent("Run the short circuit study on this project") is not None
