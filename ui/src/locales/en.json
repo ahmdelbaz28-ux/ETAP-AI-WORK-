@@ -731,5 +731,73 @@
     "sendMessage": "Send message",
     "send": "Send",
     "sending": "Sending"
+  },
+  "networkImport": {
+    "title": "Import network",
+    "backToProjects": "Back to projects",
+    "source": {
+      "title": "1. Network file",
+      "help": "JSON or CSV in the platform template (format etap-network-import/1). Every field carries its unit in its name; nothing is filled in for you.",
+      "chooseFile": "Choose a file (.json or .csv)",
+      "loadExample": "IEEE 9-bus example ({{format}})",
+      "loadTemplate": "Template ({{format}})",
+      "format": "Format",
+      "formatUnset": "Select the format",
+      "content": "Or paste the file content",
+      "placeholder": "Paste the network file here, or load the template or the example",
+      "existingNetwork": "This project already has a network with {{count}} buses; saving replaces it."
+    },
+    "errors": {
+      "unsupportedFile": "Only .json and .csv files are accepted.",
+      "fileTooLarge": "The file is larger than 2 MB.",
+      "nothingToPreview": "Select the format and provide the content first.",
+      "previewFailed": "The preview failed: {{message}}",
+      "changedAfterPreview": "The content changed after the preview. Preview it again, then approve what is shown.",
+      "approvalRequired": "Approve the previewed network before saving it.",
+      "invalidOnSave": "The network is not valid; it was not saved. Preview it again to see the errors.",
+      "saveFailed": "The save failed: {{message}}"
+    },
+    "preview": {
+      "button": "Preview",
+      "running": "Previewing…",
+      "validTitle": "The network can be imported",
+      "invalidTitle": "The network cannot be imported",
+      "valid": "Valid",
+      "invalid": "Invalid",
+      "warningsTitle": "{{count}} warnings",
+      "didYouMean": "Did you mean '{{field}}'?",
+      "fingerprint": "Fingerprint of the previewed network",
+      "changedSincePreview": "The content changed after the preview: preview it again before approving."
+    },
+    "summary": {
+      "buses": "Buses",
+      "lines": "Lines",
+      "transformers": "Transformers",
+      "baseMva": "Base (MVA)",
+      "slack": "Slack bus",
+      "totalLoad": "Total load",
+      "totalGeneration": "Total generation",
+      "voltageLevels": "Voltage levels",
+      "busId": "Bus",
+      "busName": "Name",
+      "busType": "Type",
+      "generation": "Generation"
+    },
+    "approval": {
+      "title": "2. Review and approval",
+      "label": "I reviewed the previewed network and approve saving it into project \"{{project}}\".",
+      "save": "Save the approved network",
+      "saving": "Saving…",
+      "needsValidPreview": "Saving is enabled after a valid preview and your approval."
+    },
+    "saved": {
+      "title": "Network saved",
+      "openChat": "Open the chat to run a study on this network"
+    },
+    "projects": {
+      "importNetwork": "Import network",
+      "noNetwork": "No network yet",
+      "networkBuses": "Network: {{count}} buses"
+    }
   }
 }

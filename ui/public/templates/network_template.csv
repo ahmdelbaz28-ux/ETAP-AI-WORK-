@@ -1,0 +1,5 @@
+record_type,base_mva,name,bus_id,line_id,transformer_id,generator_id,load_id,bus_type,base_kv,voltage_magnitude,voltage_angle,load_mw,load_mvar,generation_mw,generation_mvar,q_min_mvar,q_max_mvar,from_bus_id,to_bus_id,r_pu,x_pu,b_pu,tap_ratio,rating_mva,internal_voltage_pu
+system,100.0,Network name,,,,,,,,,,,,,,,,,,,,,,,
+bus,,Slack bus,1,,,,,slack,110.0,1.0,0.0,0,0,0,0,-50,150,,,,,,,,
+bus,,Load bus,2,,,,,pq,110.0,1.0,0.0,40,12,,,,,,,,,,,,
+line,,L1,,1,,,,,,,,,,,,,,1,2,0.01,0.08,0.02,,100,

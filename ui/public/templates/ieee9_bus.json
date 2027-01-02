@@ -1,0 +1,29 @@
+{
+  "format": "etap-network-import/1",
+  "name": "IEEE 9-bus WSCC benchmark (Anderson & Fouad)",
+  "base_mva": 100.0,
+  "buses": [
+    {"bus_id": 1, "name": "Gen 1 (16.5 kV)", "base_kv": 16.5, "bus_type": "slack", "voltage_magnitude": 1.04, "voltage_angle": 0.0, "load_mw": 0, "load_mvar": 0, "generation_mw": 0, "generation_mvar": 0, "q_min_mvar": -300, "q_max_mvar": 300},
+    {"bus_id": 2, "name": "Gen 2 (18 kV)", "base_kv": 18.0, "bus_type": "pv", "voltage_magnitude": 1.025, "voltage_angle": 0.0, "load_mw": 0, "load_mvar": 0, "generation_mw": 163, "generation_mvar": 0, "q_min_mvar": -300, "q_max_mvar": 300},
+    {"bus_id": 3, "name": "Gen 3 (13.8 kV)", "base_kv": 13.8, "bus_type": "pv", "voltage_magnitude": 1.025, "voltage_angle": 0.0, "load_mw": 0, "load_mvar": 0, "generation_mw": 85, "generation_mvar": 0, "q_min_mvar": -300, "q_max_mvar": 300},
+    {"bus_id": 4, "name": "Station 4 (230 kV)", "base_kv": 230.0, "bus_type": "pq", "voltage_magnitude": 1.0, "voltage_angle": 0.0, "load_mw": 0, "load_mvar": 0},
+    {"bus_id": 5, "name": "Load A (230 kV)", "base_kv": 230.0, "bus_type": "pq", "voltage_magnitude": 1.0, "voltage_angle": 0.0, "load_mw": 125, "load_mvar": 50},
+    {"bus_id": 6, "name": "Load B (230 kV)", "base_kv": 230.0, "bus_type": "pq", "voltage_magnitude": 1.0, "voltage_angle": 0.0, "load_mw": 90, "load_mvar": 30},
+    {"bus_id": 7, "name": "Station 7 (230 kV)", "base_kv": 230.0, "bus_type": "pq", "voltage_magnitude": 1.0, "voltage_angle": 0.0, "load_mw": 0, "load_mvar": 0},
+    {"bus_id": 8, "name": "Load C (230 kV)", "base_kv": 230.0, "bus_type": "pq", "voltage_magnitude": 1.0, "voltage_angle": 0.0, "load_mw": 100, "load_mvar": 35},
+    {"bus_id": 9, "name": "Station 9 (230 kV)", "base_kv": 230.0, "bus_type": "pq", "voltage_magnitude": 1.0, "voltage_angle": 0.0, "load_mw": 0, "load_mvar": 0}
+  ],
+  "transformers": [
+    {"transformer_id": 1, "name": "T1 Gen1-4", "from_bus_id": 1, "to_bus_id": 4, "r_pu": 0.0, "x_pu": 0.0576, "tap_ratio": 1.0},
+    {"transformer_id": 2, "name": "T2 Gen2-7", "from_bus_id": 2, "to_bus_id": 7, "r_pu": 0.0, "x_pu": 0.0625, "tap_ratio": 1.0},
+    {"transformer_id": 3, "name": "T3 Gen3-9", "from_bus_id": 3, "to_bus_id": 9, "r_pu": 0.0, "x_pu": 0.0586, "tap_ratio": 1.0}
+  ],
+  "lines": [
+    {"line_id": 1, "name": "L4-5", "from_bus_id": 4, "to_bus_id": 5, "r_pu": 0.0100, "x_pu": 0.0850, "b_pu": 0.1760},
+    {"line_id": 2, "name": "L5-7", "from_bus_id": 5, "to_bus_id": 7, "r_pu": 0.0320, "x_pu": 0.1610, "b_pu": 0.3060},
+    {"line_id": 3, "name": "L7-8", "from_bus_id": 7, "to_bus_id": 8, "r_pu": 0.0085, "x_pu": 0.0720, "b_pu": 0.1490},
+    {"line_id": 4, "name": "L8-9", "from_bus_id": 8, "to_bus_id": 9, "r_pu": 0.0119, "x_pu": 0.1008, "b_pu": 0.2090},
+    {"line_id": 5, "name": "L9-6", "from_bus_id": 9, "to_bus_id": 6, "r_pu": 0.0390, "x_pu": 0.1700, "b_pu": 0.3580},
+    {"line_id": 6, "name": "L6-4", "from_bus_id": 6, "to_bus_id": 4, "r_pu": 0.0170, "x_pu": 0.0920, "b_pu": 0.1580}
+  ]
+}

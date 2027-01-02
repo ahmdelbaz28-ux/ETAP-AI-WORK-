@@ -8,8 +8,11 @@ import {
   Loader2,
   Plus,
   Trash2,
+  Upload,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { useNavigate } from "react-router";
 import ModalBackdrop from "../components/ModalBackdrop";
 import ModalHeader from "../components/ModalHeader";
 import { ContextHelpButton } from "../components/help/ContextHelpButton";
@@ -39,6 +42,13 @@ export default function Projects() {
   const [submitting, setSubmitting] = useState(false);
   const [actionInProgress, setActionInProgress] = useState<string | null>(null);
   const { notify } = useNotify();
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+
+  const busCount = (project: Project): number | null => {
+    const buses = project.system_config?.buses;
+    return Array.isArray(buses) ? buses.length : null;
+  };
 
   const fetchProjects = useCallback(async () => {
     setLoading(true);
@@ -223,6 +233,21 @@ export default function Projects() {
                       </span>
                     </div>
                     <div className="flex items-center gap-1">
+                      <span className="text-[var(--text-muted)] mr-1" data-testid={`project-network-${project.id}`}>
+                        {busCount(project) === null
+                          ? t("networkImport.projects.noNetwork")
+                          : t("networkImport.projects.networkBuses", { count: busCount(project) })}
+                      </span>
+                      <button
+                        onClick={() => navigate(`/advanced/projects/${project.id}/import`)}
+                        title={t("networkImport.projects.importNetwork")}
+                        aria-label={t("networkImport.projects.importNetwork")}
+                        data-testid={`project-import-${project.id}`}
+                        className="p-1.5 rounded text-[var(--text-muted)] hover:text-brand-400 hover:bg-brand-500/10 transition-colors"
+                        type="button"
+                      >
+                        <Upload className="w-3.5 h-3.5" />
+                      </button>
                       {project.status === "active" && (
                         <button
                           onClick={() => handleArchive(project)}

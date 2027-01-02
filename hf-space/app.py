@@ -316,6 +316,7 @@ from api.export import (
 from api.feature_flags import router as feature_flags_router  # noqa: E402
 from api.health import UIBuildDiagnosticsResponse, ui_build_diagnostics  # noqa: E402
 from api.magic_links import router as magic_links_router  # noqa: E402
+from api.network_import import router as network_import_router  # noqa: E402
 from api.notifications import router as notifications_router  # noqa: E402
 from api.projects import router as projects_router  # noqa: E402
 from api.providers import router as providers_router  # noqa: E402
@@ -419,6 +420,7 @@ app.include_router(agents_router)
 # key, and previously only the root app exposed it (404 on the Space).
 app.include_router(providers_router)
 app.include_router(projects_router)
+app.include_router(network_import_router)  # /api/v1/projects/{id}/network/* — network import (preview, approved save)
 app.include_router(data_import_router)
 app.include_router(assets_router)
 app.include_router(notifications_router)

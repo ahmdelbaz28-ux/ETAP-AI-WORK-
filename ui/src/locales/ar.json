@@ -731,5 +731,73 @@
     "sendMessage": "إرسال الرسالة",
     "send": "إرسال",
     "sending": "جاري الإرسال"
+  },
+  "networkImport": {
+    "title": "استيراد الشبكة",
+    "backToProjects": "العودة إلى المشاريع",
+    "source": {
+      "title": "١. ملف الشبكة",
+      "help": "ملف JSON أو CSV وفق قالب المنصة (الصيغة etap-network-import/1). كل حقل يحمل وحدته في اسمه؛ لا تُملأ أي قيمة نيابةً عنك.",
+      "chooseFile": "اختر ملفاً (.json أو .csv)",
+      "loadExample": "مثال IEEE 9-bus ({{format}})",
+      "loadTemplate": "القالب ({{format}})",
+      "format": "الصيغة",
+      "formatUnset": "اختر الصيغة",
+      "content": "أو الصق محتوى الملف",
+      "placeholder": "الصق ملف الشبكة هنا، أو حمّل القالب أو المثال",
+      "existingNetwork": "هذا المشروع لديه شبكة بالفعل بعدد {{count}} قضبان؛ الحفظ سيستبدلها."
+    },
+    "errors": {
+      "unsupportedFile": "يُقبل ملفات ‎.json و‎.csv فقط.",
+      "fileTooLarge": "الملف أكبر من ٢ ميغابايت.",
+      "nothingToPreview": "اختر الصيغة وقدّم المحتوى أولاً.",
+      "previewFailed": "فشلت المعاينة: {{message}}",
+      "changedAfterPreview": "تغيّر المحتوى بعد المعاينة. عاينه مرة أخرى ثم وافق على ما يُعرض.",
+      "approvalRequired": "وافق على الشبكة المعروضة قبل حفظها.",
+      "invalidOnSave": "الشبكة غير صالحة ولم تُحفظ. عاينها مرة أخرى لرؤية الأخطاء.",
+      "saveFailed": "فشل الحفظ: {{message}}"
+    },
+    "preview": {
+      "button": "معاينة",
+      "running": "جارٍ المعاينة…",
+      "validTitle": "يمكن استيراد الشبكة",
+      "invalidTitle": "لا يمكن استيراد الشبكة",
+      "valid": "صالحة",
+      "invalid": "غير صالحة",
+      "warningsTitle": "{{count}} تحذيرات",
+      "didYouMean": "هل تقصد '{{field}}'؟",
+      "fingerprint": "بصمة الشبكة المعروضة",
+      "changedSincePreview": "تغيّر المحتوى بعد المعاينة: عاينه مرة أخرى قبل الموافقة."
+    },
+    "summary": {
+      "buses": "القضبان",
+      "lines": "الخطوط",
+      "transformers": "المحوّلات",
+      "baseMva": "الأساس (MVA)",
+      "slack": "قضبان المرجع",
+      "totalLoad": "إجمالي الحمل",
+      "totalGeneration": "إجمالي التوليد",
+      "voltageLevels": "مستويات الجهد",
+      "busId": "القضبان",
+      "busName": "الاسم",
+      "busType": "النوع",
+      "generation": "التوليد"
+    },
+    "approval": {
+      "title": "٢. المراجعة والموافقة",
+      "label": "راجعت الشبكة المعروضة وأوافق على حفظها في مشروع \"{{project}}\".",
+      "save": "حفظ الشبكة المعتمدة",
+      "saving": "جارٍ الحفظ…",
+      "needsValidPreview": "يتاح الحفظ بعد معاينة صالحة وموافقتك."
+    },
+    "saved": {
+      "title": "تم حفظ الشبكة",
+      "openChat": "افتح الشات لتشغيل دراسة على هذه الشبكة"
+    },
+    "projects": {
+      "importNetwork": "استيراد الشبكة",
+      "noNetwork": "لا توجد شبكة بعد",
+      "networkBuses": "الشبكة: {{count}} قضبان"
+    }
   }
 }

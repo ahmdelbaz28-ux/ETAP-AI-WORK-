@@ -47,6 +47,7 @@ const StudyRunPage = lazyLoad(() => import("./pages/StudyRun"));
 const AssetManagementPage = lazyLoad(() => import("./pages/AssetManagement"));
 const AIAssistantPage = lazyLoad(() => import("./pages/AIAssistant"));
 const ProjectsPage = lazyLoad(() => import("./pages/Projects"));
+const NetworkImportPage = lazyLoad(() => import("./pages/NetworkImport"));
 const VisionKeysPage = lazyLoad(() => import("./pages/VisionKeys"));
 const GuardReviewPage = lazyLoad(() => import("./pages/GuardReview"));
 const AgentMetricsPage = lazyLoad(() => import("./pages/AgentMetrics"));
@@ -301,6 +302,7 @@ export default function App() {
                 <Route path="/advanced/studies/:studyType" element={<StudyRunPage />} />
                 <Route path="/advanced/grid-editor" element={<GridEditorPage />} />
                 <Route path="/advanced/projects" element={<ProjectsPage />} />
+                <Route path="/advanced/projects/:projectId/import" element={<NetworkImportPage />} />
                 <Route path="/advanced/vision-keys" element={<VisionKeysPage />} />
                 <Route path="/advanced/guard-review" element={<GuardReviewPage />} />
                 <Route path="/advanced/agent-metrics" element={<AgentMetricsPage />} />

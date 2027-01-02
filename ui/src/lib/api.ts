@@ -1057,6 +1057,87 @@ export async function createProject(input: ProjectCreateInput): Promise<Project>
   });
 }
 
+// ── Network import (launch phase 1, item 2) ───────────────────────────────────
+// A network file (JSON or CSV in the published template) is previewed first; the preview
+// returns the fingerprint of what it showed and the save must carry that same fingerprint
+// together with the user's approval.
+
+export type NetworkImportFormat = "json" | "csv";
+
+export interface NetworkImportIssue {
+  where: string;
+  message: string;
+  suggestion: string | null;
+}
+
+export interface NetworkImportBusRow {
+  bus_id: number;
+  name: string;
+  base_kv: number;
+  bus_type: string;
+  voltage_magnitude: number;
+  load_mw: number;
+  load_mvar: number;
+  generation_mw: number;
+}
+
+export interface NetworkImportSummary {
+  name: string;
+  base_mva: number;
+  bus_count: number;
+  line_count: number;
+  transformer_count: number;
+  generator_count: number;
+  load_count: number;
+  slack_bus_ids: number[];
+  voltage_levels_kv: number[];
+  total_load_mw: number;
+  total_generation_mw: number;
+  buses: NetworkImportBusRow[];
+}
+
+export interface NetworkImportPreview {
+  valid: boolean;
+  format: string;
+  errors: NetworkImportIssue[];
+  warnings: NetworkImportIssue[];
+  summary: NetworkImportSummary;
+  import_hash: string | null;
+  system_config: Record<string, unknown> | null;
+}
+
+export interface NetworkImportCommitResult {
+  saved: boolean;
+  project_id: string;
+  import_hash: string;
+  summary: NetworkImportSummary;
+}
+
+export async function previewNetworkImport(
+  projectId: string,
+  format: NetworkImportFormat,
+  content: string,
+): Promise<NetworkImportPreview> {
+  return request(`/api/v1/projects/${encodeURIComponent(projectId)}/network/preview`, {
+    method: "POST",
+    body: JSON.stringify({ format, content }),
+    timeoutMs: 60_000,
+  });
+}
+
+export async function commitNetworkImport(
+  projectId: string,
+  format: NetworkImportFormat,
+  content: string,
+  importHash: string,
+): Promise<NetworkImportCommitResult> {
+  return request(`/api/v1/projects/${encodeURIComponent(projectId)}/network/commit`, {
+    method: "POST",
+    body: JSON.stringify({ format, content, import_hash: importHash, approved: true }),
+    timeoutMs: 60_000,
+  });
+}
+
 export async function updateProject(
   projectId: string,
   input: Partial<ProjectCreateInput> & { status?: "active" | "archived" },

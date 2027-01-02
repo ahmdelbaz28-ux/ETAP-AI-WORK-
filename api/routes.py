@@ -68,6 +68,7 @@ from api.gis_edits import router as gis_edits_router
 from api.health import router as health_router
 from api.magic_links import router as magic_links_router
 from api.mfa import router as mfa_router  # Fix 15: MFA TOTP/WebAuthn endpoints
+from api.network_import import router as network_import_router
 from api.notification_config import router as notification_config_router
 from api.notifications import notification_websocket_endpoint
 from api.notifications import router as notifications_router
@@ -862,6 +863,7 @@ app.include_router(validation_router)
 app.include_router(ai_ml_router)
 app.include_router(auth_router)
 app.include_router(projects_router)
+app.include_router(network_import_router)  # /api/v1/projects/{id}/network/* — network import (preview, approved save)
 app.include_router(context_engine_router)
 app.include_router(data_import_router)
 app.include_router(assets_router)

@@ -1,0 +1,15 @@
+{
+  "format": "etap-network-import/1",
+  "name": "Network name",
+  "base_mva": 100.0,
+  "buses": [
+    {"bus_id": 1, "name": "Slack bus", "base_kv": 110.0, "bus_type": "slack", "voltage_magnitude": 1.0, "voltage_angle": 0.0, "load_mw": 0, "load_mvar": 0, "generation_mw": 0, "generation_mvar": 0, "q_min_mvar": -50, "q_max_mvar": 150},
+    {"bus_id": 2, "name": "Load bus", "base_kv": 110.0, "bus_type": "pq", "voltage_magnitude": 1.0, "voltage_angle": 0.0, "load_mw": 40, "load_mvar": 12}
+  ],
+  "lines": [
+    {"line_id": 1, "name": "L1", "from_bus_id": 1, "to_bus_id": 2, "r_pu": 0.01, "x_pu": 0.08, "b_pu": 0.02, "rating_mva": 100}
+  ],
+  "transformers": [],
+  "generators": [],
+  "loads": []
+}
