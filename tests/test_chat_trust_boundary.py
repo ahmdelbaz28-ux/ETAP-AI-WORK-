@@ -271,6 +271,7 @@ def test_numbers_are_withheld_from_the_stream_and_released_only_when_traceable(c
         "held": 2,
         "released": 1,
         "masked": 1,
+        "general": 0,
     }
     assert done["answer_unvalidated"] is True
 

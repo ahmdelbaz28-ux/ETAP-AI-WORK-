@@ -162,9 +162,14 @@ def test_a_converted_tool_value_is_computed_not_restated():
     assert verdicts["1"]["masked"] is True, final
 
 
-def test_an_answer_without_any_user_input_still_withholds_unsourced_numbers():
+def test_an_answer_without_any_user_input_never_shows_a_number_as_verified():
+    """Without any user input a general-knowledge value is shown only with the owner's label
+    «معلومة عامة غير متحققة» (owner decision 2027-01-02); every other number stays withheld."""
     final, _, verdicts = _run("The system operates at 50 Hz and 400 V.")
-    assert final != "The system operates at 50 Hz and 400 V."
+    assert final == f"The system operates at 50 Hz [{ct.GENERAL_LABEL}] and 400 V [{ct.GENERAL_LABEL}]."
+    assert all(v["masked"] is False and v["bindings"][0]["kind"] == "general" for v in verdicts.values())
+    final, _, verdicts = _run("The fault current is 12.5 kA and the power is 2.5 MW.")
+    assert final != "The fault current is 12.5 kA and the power is 2.5 MW."
     assert all(v["masked"] for v in verdicts.values())
 
 

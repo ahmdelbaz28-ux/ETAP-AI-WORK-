@@ -1272,13 +1272,16 @@ async def _chat_event_stream(
     from api.chat_trust import (
         CHAT_TOOLS,
         MAX_TOOL_ROUNDS,
+        MenuPathHoldbackFilter,
         NumericHoldbackFilter,
+        apply_release,
         chat_system_prompt,
         execute_chat_tool,
         mask_all_numbers,
         prompt_provenance,
         summarize_verification,
         tool_result_envelope,
+        verify_menu_paths,
         verify_numbers,
     )
 
@@ -1294,6 +1297,24 @@ async def _chat_event_stream(
     usage_stats: Dict[str, int] = {}
     final_info: Dict[str, Any] = {}
     filters: List[NumericHoldbackFilter] = []
+    # menu paths are held after the numeric filter, with their own marker indices (1_000_000+)
+    path_filters: List[MenuPathHoldbackFilter] = []
+    # the filters of the round being streamed; their carry is delivered if that round fails
+    round_filter: Optional[NumericHoldbackFilter] = None
+    path_filter: Optional[MenuPathHoldbackFilter] = None
+
+    def _flush_held_text() -> str:
+        """When the provider fails in the middle of an answer, the prose held back only
+        because it might still grow into a menu path or a number is delivered to the reader.
+        A value that was held has no verdict at that point and is masked, never shown."""
+        nonlocal round_filter, path_filter
+        if round_filter is None or path_filter is None:
+            return ""
+        tail = path_filter.feed(round_filter.flush()) + path_filter.flush()
+        round_filter = path_filter = None
+        released, _masked = apply_release(tail, {})
+        return released
+
     tool_log: List[Dict[str, Any]] = []
     emitted_parts: List[str] = []   # as streamed (hold-back markers in place)
     raw_parts: List[str] = []       # verbatim model text (for schema validation)
@@ -1383,6 +1404,9 @@ async def _chat_event_stream(
                         round_filter = NumericHoldbackFilter(
                             start_index=sum(len(f.segments) for f in filters)
                         )
+                        path_filter = MenuPathHoldbackFilter(
+                            start_index=1_000_000 + sum(len(f.segments) for f in path_filters)
+                        )
                         raw_round: List[str] = []
                         stream_info: Dict[str, Any] = {}
                         try:
@@ -1397,11 +1421,12 @@ async def _chat_event_stream(
                                             deltas += 1
                                             raw_round.append(delta)
                                             raw_parts.append(delta)
-                                            piece = round_filter.feed(delta)
+                                            piece = path_filter.feed(round_filter.feed(delta))
                                             if piece:
                                                 collected_tokens.append(piece)
                                                 yield _sse("token", {"delta": piece})
-                                        tail = round_filter.flush()
+                                        numeric_tail = round_filter.flush()
+                                        tail = path_filter.feed(numeric_tail) + path_filter.flush()
                                         if tail:
                                             collected_tokens.append(tail)
                                             yield _sse("token", {"delta": tail})
@@ -1445,6 +1470,7 @@ async def _chat_event_stream(
                             final_info = stream_info
                             round_raw_text = "".join(raw_round)
                             filters.append(round_filter)
+                            path_filters.append(path_filter)
                             emitted_parts.extend(collected_tokens)
                             stream_completed = True
                             break
@@ -1585,7 +1611,12 @@ async def _chat_event_stream(
                 str(seg.index): {"text": mask_all_numbers(seg.text), "masked": True, "unverified": ["verifier_error"]}
                 for seg in all_segments
             }
+        # menu paths: released only when a retrieved guide passage contains them (owner round 4)
+        path_segments = [seg for f in path_filters for seg in f.segments]
+        path_verdicts = verify_menu_paths(path_segments, retrieved_texts=retrieval.source_texts)
+        verdicts.update(path_verdicts)
         verification = summarize_verification(verdicts, verifier_error=verifier_error)
+        withheld_paths = sum(1 for v in path_verdicts.values() if v.get("masked"))
         done_payload["verification"] = verification
         done_payload["numeric_release"] = verdicts
         if verifier_error:
@@ -1595,6 +1626,11 @@ async def _chat_event_stream(
             done_payload["answer_unvalidated"] = True
             done_payload["unvalidated_reason"] = (
                 f"{verification['masked']} numeric value(s) had no traceable source and were withheld"
+                if withheld_paths == 0
+                else (
+                    f"{verification['masked'] - withheld_paths} numeric value(s) and {withheld_paths} menu path(s) "
+                    "had no traceable source and were withheld"
+                )
             )
 
         # P-B4: Backend validation against EngineerAnswer when chat_structured is enabled
@@ -1659,6 +1695,9 @@ async def _chat_event_stream(
 
         yield _sse("done", done_payload)
     except UpstreamProviderError as exc:
+        held_tail = _flush_held_text()
+        if held_tail:
+            yield _sse("token", {"delta": held_tail})
         sanitized = sanitize_error_text(exc.body_text, extra_secrets=all_secrets)
         safe_sid = re.sub(_SAFE_SESSION_ID_PATTERN, "", str(session_id or ""))[:32]
         safe_detail = re.sub(r"[\r\n]", " ", str(sanitized or ""))[:128]
@@ -1679,6 +1718,9 @@ async def _chat_event_stream(
             },
         )
     except httpx.TimeoutException:
+        held_tail = _flush_held_text()
+        if held_tail:
+            yield _sse("token", {"delta": held_tail})
         safe_sid = re.sub(_SAFE_SESSION_ID_PATTERN, "", str(session_id or ""))[:32]
         logger.warning("chat stream timeout session=%s provider=%s", safe_sid, active_cfg.id)
         yield _sse(
@@ -1690,6 +1732,9 @@ async def _chat_event_stream(
             },
         )
     except httpx.HTTPError as exc:
+        held_tail = _flush_held_text()
+        if held_tail:
+            yield _sse("token", {"delta": held_tail})
         # Connectivity/DNS/TLS issues: generic message outward, detail sanitized.
         safe_sid = re.sub(_SAFE_SESSION_ID_PATTERN, "", str(session_id or ""))[:32]
         sanitized_conn = sanitize_error_text(str(exc), extra_secrets=all_secrets)
@@ -1711,6 +1756,9 @@ async def _chat_event_stream(
     except asyncio.CancelledError:
         raise  # client disconnected — propagate quietly, no error frame needed
     except Exception as exc:  # noqa: BLE001 — final belt-and-braces guard
+        held_tail = _flush_held_text()
+        if held_tail:
+            yield _sse("token", {"delta": held_tail})
         safe_sid = re.sub(_SAFE_SESSION_ID_PATTERN, "", str(session_id or ""))[:32]
         logger.exception(
             "chat stream unexpected failure session=%s provider=%s: %s",
@@ -2047,12 +2095,19 @@ async def _study_intent_event_stream(
                     logger.debug("chat study cache lookup skipped: %s", cache_exc)
 
             t_study_start = time.monotonic()
-            dispatch_res = await dispatch_chat_to_orchestrator(
-                prompt=prompt,
-                context=context,
-                study_type=entry["action"],
-                system_data=system_data,
-            )
+            try:
+                dispatch_res = await dispatch_chat_to_orchestrator(
+                    prompt=prompt,
+                    context=context,
+                    study_type=entry["action"],
+                    system_data=system_data,
+                )
+            except Exception as exc:  # noqa: BLE001 — a failing study is reported, the stream is never cut
+                logger.exception("chat workflow step %s (%s) failed to dispatch", entry.get("step_id"), entry.get("action"))
+                dispatch_res = {
+                    "orchestrated": False,
+                    "reason": f"INTERNAL_ERROR: the study could not be dispatched ({exc.__class__.__name__}).",
+                }
             study_elapsed_ms = int((time.monotonic() - t_study_start) * 1000)
             if dispatch_res.get("orchestrated"):
                 entry["status"] = "COMPLETED"
