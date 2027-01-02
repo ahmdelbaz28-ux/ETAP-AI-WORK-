@@ -65,6 +65,7 @@ COPY --chown=user:user core/ /app/core/
 COPY --chown=user:user engine/ /app/engine/
 COPY --chown=user:user load_flow/ /app/load_flow/
 COPY --chown=user:user fault_analysis/ /app/fault_analysis/
+COPY --chown=user:user third_party/arcflash/ /app/third_party/arcflash/
 COPY --chown=user:user coordination/ /app/coordination/
 COPY --chown=user:user contingency/ /app/contingency/
 COPY --chown=user:user motor_starting/ /app/motor_starting/
