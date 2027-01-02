@@ -8,7 +8,13 @@ import { NotificationProvider } from "../context/NotificationContext";
 import { InvitationsTab } from "../pages/RbacAdmin";
 
 vi.mock("../lib/api-config", () => ({ API_BASE_URL: "" }));
-vi.mock("../lib/admin-fetch", () => ({ authHeaders: (h: Record<string, string>) => h }));
+vi.mock("../lib/admin-fetch", () => ({
+  authHeaders: (h: Record<string, string>) => h,
+  // the real helper asks api.ts for the CSRF token on state-changing calls; here it is a
+  // fixed value so the requests can be checked for it without a network round trip
+  withCsrfToken: async (h: Record<string, string>, method?: string) =>
+    method && method !== "GET" ? { ...h, "X-CSRF-Token": "csrf-test" } : h,
+}));
 
 const future = new Date(Date.now() + 7 * 86_400_000).toISOString();
 const past = new Date(Date.now() - 86_400_000).toISOString();
@@ -126,6 +132,12 @@ describe("InvitationsTab", () => {
       email: "new@utility.org",
       role: "viewer",
     });
+    // the API refuses a write without the CSRF header (403 in production before the fix)
+    expect((post?.init?.headers as Record<string, string>)["X-CSRF-Token"]).toBe("csrf-test");
+    const list = calls.find(
+      (c) => (c.init?.method ?? "GET") === "GET" && c.url === "/api/v1/auth/invites",
+    );
+    expect((list?.init?.headers as Record<string, string>)["X-CSRF-Token"]).toBeUndefined();
     expect(screen.getByTestId("invite-link").textContent).toContain("#invite_token=tok");
     expect(screen.getByText(/shown once/i)).toBeTruthy();
   });
