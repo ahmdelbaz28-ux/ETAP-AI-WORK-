@@ -616,6 +616,8 @@ class Invitation(Base):
     created_by: Mapped[str] = mapped_column(String(36), nullable=False)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     used_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    # set by the administrator who cancels the invitation; the record is kept (audit)
+    revoked_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         default=lambda: datetime.now(UTC),
@@ -681,6 +683,7 @@ class InviteResponse(BaseModel):
     expires_at: datetime
     created_at: datetime
     used_at: Optional[datetime] = None
+    revoked_at: Optional[datetime] = None
 
     @model_validator(mode="before")
     @classmethod
@@ -696,6 +699,7 @@ class InviteResponse(BaseModel):
                 "expires_at": data.expires_at,
                 "created_at": data.created_at,
                 "used_at": data.used_at,
+                "revoked_at": data.revoked_at,
             }
         if isinstance(data, dict):
             th = str(data.get("token_hash", ""))
@@ -1774,6 +1778,7 @@ async def register(
                 Invitation.token_hash == token_digest,
                 func.lower(Invitation.email) == norm_email,
                 Invitation.used_at.is_(None),
+                Invitation.revoked_at.is_(None),
                 Invitation.expires_at > now_utc,
             )
             .values(used_at=now_utc)
@@ -1794,6 +1799,11 @@ async def register(
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
                     detail="This invitation token has already been used.",
+                )
+            if inv_chk.revoked_at is not None:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="This invitation has been revoked by an administrator.",
                 )
             if _ensure_utc(inv_chk.expires_at) < now_utc:
                 raise HTTPException(
@@ -2024,6 +2034,40 @@ async def list_invites(
     res = await db.execute(select(Invitation).order_by(Invitation.created_at.desc()))
     invites = res.scalars().all()
     return [InviteResponse.model_validate(inv) for inv in invites]
+
+
+@router.delete(
+    "/invites/{invite_id}",
+    response_model=InviteResponse,
+    summary="Cancel (revoke) a pending invitation (admin only)",
+)
+async def revoke_invite(
+    invite_id: str,
+    db: DbDep,
+    admin_user: CurrentUser = Depends(require_role("admin")),
+) -> Any:
+    """Cancel a pending invitation. The record stays (who, when); its token registers nobody."""
+    res = await db.execute(select(Invitation).where(Invitation.id == invite_id))
+    invitation = res.scalar_one_or_none()
+    if invitation is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invitation not found")
+    if invitation.used_at is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This invitation has already been used and cannot be cancelled.",
+        )
+    if invitation.revoked_at is None:
+        invitation.revoked_at = datetime.now(timezone.utc)
+        await db.commit()
+        await db.refresh(invitation)
+        _logger.info(
+            "Invitation %s revoked by admin %s (role %s, domain %s)",
+            sanitize_for_log(str(invitation.id)),
+            sanitize_for_log(str(admin_user.user_id)),
+            sanitize_for_log(str(invitation.role)),
+            sanitize_for_log(invitation.email.rsplit("@", 1)[-1]),
+        )
+    return InviteResponse.model_validate(invitation)
 
 
 @router.post(

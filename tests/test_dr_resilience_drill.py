@@ -59,8 +59,9 @@ async def test_alembic_single_head_consistency() -> None:
     # chain after they aborted the PRODUCTION boot (live schema lacks five legacy
     # tables); RLS hardening stays an operator-applied manual procedure
     # (scripts/db/manual/rls_hardening_reference/). 030_seed_platform_roles
-    # (2027-01-01) is the only revision after 029: an idempotent data seed.
-    assert head_rev == "030_seed_platform_roles"
+    # (2027-01-01) is an idempotent data seed; 031_add_revoked_at_to_invitations
+    # (2027-01-02) adds one nullable column and is the head.
+    assert head_rev == "031_add_revoked_at_to_invitations"
 
     # Verify that the head revision script defines both upgrade and downgrade functions
     rev_script = script.get_revision(head_rev)
