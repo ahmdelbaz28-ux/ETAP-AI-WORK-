@@ -47,3 +47,14 @@ def test_migration_032_adds_the_column_and_backfills_each_row_from_its_creator()
         assert rows == {"e1": "t-moved", "e2": "t-b", "e3": None}
         migration_032.downgrade()
         assert "tenant_id" not in {c["name"] for c in sa.inspect(conn).get_columns("equipment")}
+
+
+def test_migration_032_is_a_no_op_before_the_application_created_the_table():
+    engine = sa.create_engine("sqlite:///:memory:")
+    with engine.begin() as conn:
+        conn.execute(sa.text("CREATE TABLE users (id VARCHAR(36) PRIMARY KEY, tenant_id VARCHAR(36))"))
+        ctx = MigrationContext.configure(conn)
+        migration_032.op = Operations(ctx)
+        migration_032.upgrade()  # no equipment table: nothing to migrate, no error
+        migration_032.downgrade()
+        assert not sa.inspect(conn).has_table("equipment")

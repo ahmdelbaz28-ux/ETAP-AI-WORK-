@@ -321,6 +321,10 @@ def resolve_action(method: str, path: str = "") -> str:
     # are writes.
     if path_lower == "/api/v1/components" or path_lower.startswith("/api/v1/components/"):
         return "read" if method_upper in ("GET", "HEAD") else "update"
+    # Pilot entitlement grants are issued and revoked by administrators only (the handler
+    # requires the admin role too); a grant is the server-side authority a pilot study needs.
+    if path_lower == "/api/v1/pilot-grants" or path_lower.startswith("/api/v1/pilot-grants/"):
+        return "pilot_grant_manage"
     # CAD SimReady conversion computes and stores nothing of other tenants.
     if path_lower.startswith("/api/v1/cad-simready"):
         return "read" if method_upper in ("GET", "HEAD") else "execute"

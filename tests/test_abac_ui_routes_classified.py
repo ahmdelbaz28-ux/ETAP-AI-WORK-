@@ -86,6 +86,8 @@ def test_public_prefixes_are_the_middlewares():
         ("POST", "/api/v1/components/contribute", "update"),
         ("GET", "/api/v1/cad-simready/presets", "read"),
         ("POST", "/api/v1/cad-simready/convert", "execute"),
+        ("POST", "/api/v1/pilot-grants", "pilot_grant_manage"),
+        ("DELETE", "/api/v1/pilot-grants/g1", "pilot_grant_manage"),
     ],
 )
 def test_the_new_rules_grant_the_least_action(method, path, action):
@@ -99,6 +101,6 @@ def test_the_administrator_only_actions_are_held_by_administrators_only():
     admin = {"user_id": "a", "role": "admin"}
     for role in ("engineer", "operator", "viewer", "analyst", "auditor", "checker", "safety_officer"):
         subject = {"user_id": "u", "role": role}
-        for action in ("platform_config_manage", "storage_manage"):
+        for action in ("platform_config_manage", "storage_manage", "pilot_grant_manage"):
             assert engine.evaluate(subject, action, {"path": "/x"}, {"time": None, "ip": "127.0.0.1"}) is False, (role, action)
         assert engine.evaluate(admin, "platform_config_manage", {"path": "/x"}, {"time": None, "ip": "127.0.0.1"}) is True
