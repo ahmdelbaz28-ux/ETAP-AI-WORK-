@@ -314,30 +314,71 @@ class _ChatContext:
     tenant_id = "tenant-1"
     user_id = "user-1"
     project_id = "proj-1"
+    user_role = "lead_engineer"
 
 
 class _RecordingOrchestrator:
     executed: list[str] = []
+    last_parameters: dict | None = None
 
     async def execute_study(self, **kwargs):
+        from services.execution_request import CanonicalExecutionResult
+
         self.executed.append("executed")
-        return {"ok": True}
+        _RecordingOrchestrator.last_parameters = kwargs.get("parameters")
+        # the real result type: the chat serialises it with model_dump (PR #837)
+        return CanonicalExecutionResult(
+            execution_id="exec-1",
+            request_id="req-1",
+            capability_id=str(kwargs.get("study_type") or "arc_flash"),
+            tenant_id=str(kwargs.get("tenant_id") or "tenant-1"),
+            user_id=str(kwargs.get("user_id") or "user-1"),
+            data={"recorded": True},
+        )
 
 
 def test_chat_study_intent_follows_the_gate(reference_open, monkeypatch):
     import agents.orchestrator as orchestrator_module
     from engine import unified_chat_core as core
+    from tests.test_arc_flash_reference_path import D2
 
     monkeypatch.setattr(orchestrator_module, "ChiefEngineeringOrchestrator", _RecordingOrchestrator)
     monkeypatch.setattr(core, "validate_study_inputs_zero_guessing", lambda *a, **k: (True, []))
+    _RecordingOrchestrator.executed = []
+    _RecordingOrchestrator.last_parameters = None
+    out = asyncio.run(
+        core.dispatch_chat_to_orchestrator(
+            # owner item 3d: the study runs on the inputs the user wrote explicitly, nothing else
+            prompt="Run the arc flash study:\n" + "\n".join(f"{k}: {v}" for k, v in D2.items()),
+            context=_ChatContext(),
+            study_type="arc_flash",
+            system_data={"buses": [1]},
+        )
+    )
+    assert out.get("code") != "ARC_FLASH_SIMPLIFIED_MODEL_BLOCKED"
+    assert _RecordingOrchestrator.executed == ["executed"]
+    # the explicit pairs of the prompt are what the study receives — nothing was assumed
+    assert _RecordingOrchestrator.last_parameters["bolted_fault_current_ka"] == D2["bolted_fault_current_ka"]
+    assert _RecordingOrchestrator.last_parameters["clearing_time_reduced_s"] == D2["clearing_time_reduced_s"]
+    assert out["result"]["data"]["recorded"] is True
+
+
+def test_chat_study_intent_with_no_written_inputs_never_runs(reference_open, monkeypatch):
+    """A bare request carries no input: the study is not run and nothing is assumed."""
+    import agents.orchestrator as orchestrator_module
+    from engine import unified_chat_core as core
+
+    monkeypatch.setattr(orchestrator_module, "ChiefEngineeringOrchestrator", _RecordingOrchestrator)
     _RecordingOrchestrator.executed = []
     out = asyncio.run(
         core.dispatch_chat_to_orchestrator(
             prompt="arc flash", context=_ChatContext(), study_type="arc_flash", system_data={"buses": [1]}
         )
     )
-    assert out.get("code") != "ARC_FLASH_SIMPLIFIED_MODEL_BLOCKED"
-    assert _RecordingOrchestrator.executed == ["executed"]
+    assert out["orchestrated"] is False
+    assert "voltage_kv" in out["missing_fields"] and "clearing_time_reduced_s" in out["missing_fields"]
+    assert "result" not in out
+    assert _RecordingOrchestrator.executed == []
 
 
 def test_chat_study_intent_is_blocked_while_closed(reference_closed, monkeypatch):

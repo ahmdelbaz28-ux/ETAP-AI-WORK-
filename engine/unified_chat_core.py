@@ -32,6 +32,7 @@ from engine.arc_flash_policy import (
     ARC_FLASH_SIMPLIFIED_BLOCKED,
     ARC_FLASH_SIMPLIFIED_BLOCKED_MESSAGE,
     arc_flash_study_blocked,
+    is_arc_flash,
 )
 
 logger = logging.getLogger("engine.unified_chat_core")
@@ -224,13 +225,6 @@ async def dispatch_chat_to_orchestrator(
             ),
         }
 
-    if system_data is None:
-        return {
-            "orchestrated": False,
-            "reason": "INSUFFICIENT_DATA: study_type and explicit system_data required (zero-guessing).",
-            "active_revision": context.active_revision,
-        }
-
     # Review item 2: the simplified arc flash model is quarantined — the deterministic chat route
     # reports the block and never reaches the orchestrator (which rejects it as well).
     if arc_flash_study_blocked(study_type):
@@ -238,6 +232,28 @@ async def dispatch_chat_to_orchestrator(
             "orchestrated": False,
             "code": ARC_FLASH_SIMPLIFIED_BLOCKED,
             "reason": ARC_FLASH_SIMPLIFIED_BLOCKED_MESSAGE,
+            "active_revision": context.active_revision,
+        }
+
+    arc_flash_params: Optional[dict[str, Any]] = None
+    if is_arc_flash(study_type):
+        arc_flash_params = _arc_flash_params(prompt, system_data)
+        missing = arc_flash_missing_inputs(arc_flash_params)
+        if missing:
+            return {
+                "orchestrated": False,
+                "reason": (
+                    f"INCOMPLETE (arc_flash): missing required inputs: {', '.join(missing)}. "
+                    "Give each one explicitly as name: value — no value is assumed."
+                ),
+                "missing_fields": missing,
+                "active_revision": context.active_revision,
+            }
+
+    if system_data is None and arc_flash_params is None:
+        return {
+            "orchestrated": False,
+            "reason": "INSUFFICIENT_DATA: study_type and explicit system_data required (zero-guessing).",
             "active_revision": context.active_revision,
         }
 
@@ -253,6 +269,7 @@ async def dispatch_chat_to_orchestrator(
         # the session's role comes from the authenticated identity; the execution policy
         # denies a study requested without it ("Missing trusted user role")
         user_role=context.user_role or "",
+        **({"parameters": arc_flash_params} if arc_flash_params is not None else {}),
     )
     # The stream serialises this payload (SSE frames, the study cache): a pydantic
     # CanonicalExecutionResult raised "not JSON serializable" in production and cut the
@@ -513,6 +530,134 @@ def extract_project_id_from_prompt(prompt: str) -> Optional[str]:
     return None
 
 
+# ── arc flash inputs from the chat (owner item 3d, 2027-01-02) ─────────────────
+# Only an explicit "name: value" / "name = value" pair is read (canonical name, an alias,
+# or the Arabic label). Nothing is inferred from free text and no default is applied: an
+# input the user did not give is asked for by name.
+
+_ARC_FLASH_NUMBER_INPUTS: tuple[tuple[str, tuple[str, ...], str], ...] = (
+    ("voltage_kv", ("voltage_kv", "base_kv", "الجهد"), "kv"),
+    ("bolted_fault_current_ka", ("bolted_fault_current_ka", "fault_current_ka", "bolted_fault_ka", "تيار القصر"), "ka"),
+    ("arc_gap_mm", ("arc_gap_mm", "conductor_gap_mm", "gap_mm", "الفجوة"), "mm"),
+    ("working_distance_mm", ("working_distance_mm", "working_distance", "مسافة العمل"), "mm"),
+    ("enclosure_width_mm", ("enclosure_width_mm", "عرض الحاوية"), "mm"),
+    ("enclosure_height_mm", ("enclosure_height_mm", "ارتفاع الحاوية"), "mm"),
+    ("enclosure_depth_mm", ("enclosure_depth_mm", "عمق الحاوية"), "mm"),
+    ("arc_duration_sec", ("arc_duration_sec", "clearing_time_full_s", "clearing_time_full_ms", "زمن الفصل"), "s"),
+    ("clearing_time_reduced_s", ("clearing_time_reduced_s", "clearing_time_reduced_ms", "زمن الفصل للتيار المخفض"), "s"),
+)
+_ARC_FLASH_TEXT_INPUTS: dict[str, tuple[str, ...]] = {
+    "electrode_config": ("electrode_config", "electrode_configuration", "تكوين الأقطاب"),
+    "enclosure_type": ("enclosure_type", "enclosure", "نوع الحاوية"),
+}
+_ARC_FLASH_ELECTRODES = frozenset({"vcb", "vcbb", "hcb", "voa", "hoa"})
+_ARC_FLASH_ENCLOSURES = {
+    "box": "box", "enclosed": "box", "enclosure": "box", "صندوق": "box", "محكم": "box",
+    "open": "open_air", "open_air": "open_air", "air": "open_air", "مفتوح": "open_air",
+}
+_ARC_FLASH_PAIR_RE = re.compile(r"^\s*[-*•]?\s*([^:=\n]{1,60}?)\s*[:=]\s*([^\n]{1,40}?)\s*$")
+_ARC_FLASH_NUMBER_RE = re.compile(r"^([-+]?\d+(?:[.,]\d+)?)\s*(ms|s|kv|ka|mm)?\s*$", re.I)
+_ARC_FLASH_REQUIRED: tuple[str, ...] = (
+    "voltage_kv",
+    "bolted_fault_current_ka",
+    "arc_gap_mm",
+    "working_distance_mm",
+    "electrode_config",
+    "arc_duration_sec",
+    "clearing_time_reduced_s",
+)
+_ARC_FLASH_INPUT_KEYS: tuple[str, ...] = (
+    "voltage_kv",
+    "bolted_fault_current_ka",
+    "arc_gap_mm",
+    "working_distance_mm",
+    "electrode_config",
+    "enclosure_type",
+    "enclosure_width_mm",
+    "enclosure_height_mm",
+    "enclosure_depth_mm",
+    "arc_duration_sec",
+    "clearing_time_reduced_s",
+    "clearing_time_full_ms",
+    "clearing_time_reduced_ms",
+)
+_ARC_FLASH_QUESTIONS = {
+    "voltage_kv": "What is the voltage (kV)? / ما هو الجهد (kV)؟",
+    "bolted_fault_current_ka": "What is the bolted fault current (kA)? / ما هو تيار القصر المعدني (kA)؟",
+    "arc_gap_mm": "What is the gap between conductors (mm)? / ما هي المسافة بين الموصلات (mm)؟",
+    "working_distance_mm": "What is the working distance (mm)? / ما هي مسافة العمل (mm)؟",
+    "electrode_config": "What is the electrode configuration (VCB, VCBB, HCB, VOA, HOA)? / ما هو تكوين الأقطاب؟",
+    "enclosure_type": "Is the equipment in an enclosure (box) or in open air? / هل المعدة داخل صندوق أم في الهواء الطلق؟",
+    "enclosure_width_mm": "Enclosure width (mm)? / عرض الصندوق (mm)؟",
+    "enclosure_height_mm": "Enclosure height (mm)? / ارتفاع الصندوق (mm)؟",
+    "enclosure_depth_mm": "Enclosure depth (mm)? / عمق الصندوق (mm)؟",
+    "arc_duration_sec": "Clearing time of the full arcing-current case (s)? / زمن الفصل لحالة التيار الكامل (s)؟",
+    "clearing_time_reduced_s": "Clearing time of the reduced arcing-current case (s)? / زمن الفصل لحالة التيار المخفض (s)؟",
+}
+
+
+def extract_arc_flash_params(prompt: str) -> dict[str, Any]:
+    """Explicit arc flash inputs written as ``name: value`` pairs in the prompt.
+
+    A time may be given in seconds or milliseconds whatever its name (``0.2 s`` and
+    ``200 ms`` are the same value); the canonical fields stay in their own unit.
+    """
+    found: dict[str, Any] = {}
+    for line in str(prompt or "").splitlines():
+        match = _ARC_FLASH_PAIR_RE.match(line)
+        if not match:
+            continue
+        name = match.group(1).strip().lower()
+        value = match.group(2).strip()
+        for canonical, aliases, _unit in _ARC_FLASH_NUMBER_INPUTS:
+            if name not in aliases:
+                continue
+            number = _ARC_FLASH_NUMBER_RE.match(value)
+            if number:
+                amount = float(number.group(1).replace(",", "."))
+                given = (number.group(2) or "").lower()
+                is_time = canonical in ("arc_duration_sec", "clearing_time_reduced_s")
+                if is_time and given == "ms":
+                    amount /= 1000.0
+                if canonical.endswith("_ms") and given == "s":
+                    amount *= 1000.0
+                found[canonical] = amount
+            break
+        else:
+            for canonical, aliases in _ARC_FLASH_TEXT_INPUTS.items():
+                if name not in aliases:
+                    continue
+                text_value = value.lower()
+                if canonical == "electrode_config" and text_value in _ARC_FLASH_ELECTRODES:
+                    found[canonical] = text_value.upper()
+                if canonical == "enclosure_type" and text_value in _ARC_FLASH_ENCLOSURES:
+                    found[canonical] = _ARC_FLASH_ENCLOSURES[text_value]
+                break
+    return found
+
+
+def arc_flash_missing_inputs(params: dict[str, Any]) -> list[str]:
+    """The inputs the reference calculation needs that the user has not given."""
+    missing = [name for name in _ARC_FLASH_REQUIRED if params.get(name) is None]
+    if params.get("enclosure_type") == "box":
+        missing.extend(name for name in ("enclosure_width_mm", "enclosure_height_mm", "enclosure_depth_mm") if params.get(name) is None)
+    return missing
+
+
+def _arc_flash_params(prompt: str, system_data: Optional[dict[str, Any]]) -> dict[str, Any]:
+    """The explicit inputs of the prompt, completed by the same keys of the project data."""
+    params = extract_arc_flash_params(prompt)
+    if isinstance(system_data, dict):
+        for key in _ARC_FLASH_INPUT_KEYS:
+            if system_data.get(key) is not None and params.get(key) is None:
+                params[key] = system_data[key]
+    if params.get("clearing_time_full_ms") is not None and params.get("arc_duration_sec") is None:
+        params["arc_duration_sec"] = float(params["clearing_time_full_ms"]) / 1000.0
+    if params.get("clearing_time_reduced_ms") is not None and params.get("clearing_time_reduced_s") is None:
+        params["clearing_time_reduced_s"] = float(params["clearing_time_reduced_ms"]) / 1000.0
+    return params
+
+
 def extract_generative_design_params(prompt: str) -> dict[str, Any]:
     """Deterministically extract explicit substation design parameters from prompt text.
 
@@ -569,9 +714,18 @@ def _format_arc_flash_validation_line(af: dict[str, Any]) -> str:
             f"- Arc Flash (IEEE 1584): BLOCKED — {af.get('code') or ARC_FLASH_SIMPLIFIED_BLOCKED} "
             "(certified model not implemented; no value produced)"
         )
+    governing = af.get("clearing_time_governing_ms")
+    full = af.get("clearing_time_full_ms")
+    reduced = af.get("clearing_time_reduced_ms")
+    times = (
+        f"; clearing time: governing {af.get('governing_case')} case {governing} ms "
+        f"(full {full} ms, reduced {reduced} ms)"
+        if governing is not None
+        else ""
+    )
     return (
         f"- Arc Flash (IEEE 1584): {af.get('incident_energy_cal_cm2')} cal/cm², "
-        f"AFB={af.get('arc_flash_boundary_mm')} mm ({af.get('method')})"
+        f"AFB={af.get('arc_flash_boundary_mm')} mm ({af.get('method')}){times}"
     )
 
 
@@ -680,6 +834,21 @@ def validate_study_inputs_zero_guessing(
             message=(
                 f"INCOMPLETE ({study_type}): Missing required design parameters ({', '.join(missing)}). "
                 + " ".join(questions[:2])
+            ),
+        )
+
+    if study_type == "arc_flash":
+        missing = arc_flash_missing_inputs(_arc_flash_params(prompt, system_data))
+        if not missing:
+            return None
+        return DisambiguationRequest(
+            study_type=study_type,
+            missing_fields=missing,
+            questions=[_ARC_FLASH_QUESTIONS.get(name, name) for name in missing[:8]],
+            message=(
+                f"INCOMPLETE (arc_flash): missing required inputs: {', '.join(missing)}. "
+                "Give each one explicitly as name: value — no value is assumed. / "
+                f"المدخلات الناقصة: {', '.join(missing)}. اكتب كل قيمة صراحةً (الاسم: القيمة)؛ لا تُفترض أي قيمة."
             ),
         )
 
